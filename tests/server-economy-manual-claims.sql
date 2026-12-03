@@ -827,7 +827,8 @@ BEGIN
          game_state -> 'streakRewardClaims'
     INTO v_balance, v_score, v_lifetime, v_claims
   FROM public.player_state WHERE telegram_id = 9223372036854770103;
-  IF v_result #>> '{operation,result,error}' IS DISTINCT FROM 'daily_state_stale'
+  IF COALESCE(v_result #>> '{operation,result,error}', v_result ->> 'error')
+       IS DISTINCT FROM 'daily_state_stale'
      OR v_balance <> 7 OR v_score <> 7 OR v_lifetime <> 7
      OR v_claims IS DISTINCT FROM '[]'::jsonb THEN
     RAISE EXCEPTION 'Streak reward was claimable with stale dailyDate or changed player state: %', v_result;

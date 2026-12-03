@@ -9,6 +9,9 @@
   const telegramUser = telegramWebApp?.initDataUnsafe?.user || null;
   const telegramUserId = Number.isSafeInteger(telegramUser?.id) && telegramUser.id > 0 ? telegramUser.id : null;
   const STORAGE_KEY = telegramUserId ? `${LEGACY_STORAGE_KEY}:telegram:${telegramUserId}` : LEGACY_STORAGE_KEY;
+  const PENDING_ECONOMY_KEY = `${STORAGE_KEY}:pending-economy`;
+  const PRE_SERVER_RECOVERY_KEY = `${STORAGE_KEY}:pre-server-recovery`;
+  const LATEST_LOCAL_RECOVERY_KEY = `${STORAGE_KEY}:latest-local-recovery`;
   const $ = id => document.getElementById(id);
   const safeInt = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
   const nowDay = () => new Date().toISOString().slice(0, 10);
@@ -35,6 +38,20 @@
   let toastTimer;
   let stateReady = false;
   let cloudSyncEnabled = false;
+  let serverEconomyEnabled = false;
+  let economyCommandInFlight = false;
+  let pendingEconomyRequest = null;
+  let referralInfo = null;
+  let referralLoading = false;
+  let referralError = false;
+  try {
+    const savedRequest = JSON.parse(localStorage.getItem(PENDING_ECONOMY_KEY) || 'null');
+    if (savedRequest && typeof savedRequest.signature === 'string' &&
+        typeof savedRequest.requestId === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(savedRequest.requestId)) {
+      pendingEconomyRequest = savedRequest;
+    }
+  } catch { /* Ignore an unreadable pending-request cache. */ }
   let saveVersion = 0;
   let syncedVersion = 0;
   let saveTimer = null;
@@ -165,7 +182,7 @@
   }
   function saveState() {
     saveLocalState();
-    if (!stateReady || !cloudSyncEnabled) return;
+    if (!stateReady || !cloudSyncEnabled || serverEconomyEnabled) return;
     saveVersion++;
     scheduleCloudSave();
   }
@@ -181,8 +198,70 @@
     const responseText = await response.text();
     let result = {};
     try { result = responseText ? JSON.parse(responseText) : {}; } catch { result = { message: responseText }; }
-    if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : `HTTP ${response.status}`);
+    if (!response.ok) {
+      const error = new Error(typeof result.error === 'string' ? result.error : `HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
     return result;
+  }
+  async function runEconomyCommand(command, args = {}) {
+    if (!serverEconomyEnabled || economyCommandInFlight) return null;
+    const signature = JSON.stringify([command, args]);
+    if (pendingEconomyRequest && pendingEconomyRequest.signature !== signature) {
+      toast('A previous action is awaiting confirmation. Repeat it to safely retry.');
+      return null;
+    }
+    if (!pendingEconomyRequest) {
+      pendingEconomyRequest = { signature, requestId: crypto.randomUUID() };
+      try { localStorage.setItem(PENDING_ECONOMY_KEY, JSON.stringify(pendingEconomyRequest)); } catch { /* The server receipt still protects in-session retries. */ }
+    }
+    economyCommandInFlight = true;
+    try {
+      const result = await postToCloud({
+        action: 'economy', command, requestId: pendingEconomyRequest.requestId,
+        initData: telegramInitData, ...args
+      });
+      pendingEconomyRequest = null;
+      try { localStorage.removeItem(PENDING_ECONOMY_KEY); } catch { /* Ignore storage cleanup failures. */ }
+      if (result.state && typeof result.state === 'object') {
+        state = normalizeState(result.state);
+        saveLocalState();
+        render();
+        setSyncStatus('Synced', 'ok');
+      }
+      if (result.ok !== true) {
+        toast('That action could not be completed. Please try again.');
+        return result;
+      }
+      return result;
+    } catch (error) {
+      if (error.status && error.status < 500) {
+        pendingEconomyRequest = null;
+        try { localStorage.removeItem(PENDING_ECONOMY_KEY); } catch { /* Ignore storage cleanup failures. */ }
+      }
+      if (error.message === 'daily_state_stale' || error.message === 'daily_task_variant_stale') {
+        try {
+          const refreshed = await postToCloud({ action: 'load', initData: telegramInitData });
+          if (refreshed.server_mode === true && refreshed.game_state && typeof refreshed.game_state === 'object') {
+            state = normalizeState(refreshed.game_state);
+            saveLocalState();
+            render();
+            setSyncStatus('Synced', 'ok');
+            toast('Game day refreshed. Try that action again.');
+            return null;
+          }
+        } catch (refreshError) {
+          console.error('[Pelmeni Clicker] Could not refresh server state.', refreshError.message);
+        }
+      }
+      setSyncStatus('Offline · saved on this device', 'error');
+      toast('Could not reach the game server. Try again.');
+      console.error('[Pelmeni Clicker] Economy command failed.', error.message);
+      return null;
+    } finally {
+      economyCommandInFlight = false;
+    }
   }
   async function flushCloudSave() {
     if (!cloudSyncEnabled || !stateReady || saveInFlight || syncedVersion >= saveVersion) return;
@@ -219,9 +298,27 @@
       return;
     }
     setSyncStatus('Loading cloud save…', 'loading');
+    const cachedLocalSave = localStorage.getItem(STORAGE_KEY);
     try {
-      const result = await postToCloud({ action: 'load', initData: telegramInitData });
+      const result = await postToCloud({ action: 'load', initData: telegramInitData, clientProtocolVersion: 1, hasLocalSave: cachedLocalSave !== null });
       if (!Object.prototype.hasOwnProperty.call(result, 'game_state')) throw new Error('Unexpected load response: expected a game_state field.');
+      serverEconomyEnabled = result.server_mode === true;
+      if (serverEconomyEnabled && cachedLocalSave !== null) {
+        try {
+          if (localStorage.getItem(PRE_SERVER_RECOVERY_KEY) === null) {
+            localStorage.setItem(PRE_SERVER_RECOVERY_KEY, cachedLocalSave);
+            if (localStorage.getItem(PRE_SERVER_RECOVERY_KEY) !== cachedLocalSave) throw new Error('Initial recovery snapshot verification failed.');
+          }
+          if (localStorage.getItem(LATEST_LOCAL_RECOVERY_KEY) !== cachedLocalSave) {
+            localStorage.setItem(LATEST_LOCAL_RECOVERY_KEY, cachedLocalSave);
+            if (localStorage.getItem(LATEST_LOCAL_RECOVERY_KEY) !== cachedLocalSave) throw new Error('Latest recovery snapshot verification failed.');
+          }
+        } catch (error) {
+          serverEconomyEnabled = false;
+          console.error('[Pelmeni Clicker] Could not preserve the pre-server local save.', error);
+          throw new Error('local_recovery_copy_failed');
+        }
+      }
       if (result.game_state === null) {
         state = loadLocalState();
         cloudSyncEnabled = true;
@@ -234,28 +331,115 @@
         throw new Error('Unexpected load response: game_state must be an object or null.');
       }
       stateReady = true;
-      applyDailyState();
-      ensureAchievements();
-      state.joinedAt ||= new Date().toISOString();
+      if (!serverEconomyEnabled) {
+        applyDailyState();
+        ensureAchievements();
+        state.joinedAt ||= new Date().toISOString();
+      }
       saveLocalState();
       setSyncStatus('Synced', 'ok');
-      if (result.game_state === null) { saveVersion++; scheduleCloudSave(0); }
-      else if (state.dailyDate === nowDay() && state.loginRewardDate === nowDay()) { /* Today’s visit marker is already synced. */ }
-      if (JSON.stringify(result.game_state) !== JSON.stringify(serializeState())) { saveVersion++; scheduleCloudSave(0); }
+      if (!serverEconomyEnabled) {
+        if (result.game_state === null) { saveVersion++; scheduleCloudSave(0); }
+        if (JSON.stringify(result.game_state) !== JSON.stringify(serializeState())) { saveVersion++; scheduleCloudSave(0); }
+      }
     } catch (error) {
+      serverEconomyEnabled = false;
       state = loadLocalState(); stateReady = true; cloudSyncEnabled = false;
       applyDailyState(); ensureAchievements(); state.joinedAt ||= new Date().toISOString(); saveLocalState();
-      setSyncStatus('Offline · saved on this device', 'error');
+      setSyncStatus(error.message === 'local_progress_review_required' ? 'Local progress needs review' : error.message === 'local_recovery_copy_failed' ? 'Local recovery copy failed' : 'Offline · saved on this device', 'error');
       console.error('[Pelmeni Clicker] Cloud load/sync error; using local progress. Check the Edge Function response and network.', error.message);
     }
     render();
     revealInitializedApp();
+    if (serverEconomyEnabled) loadReferralInfo();
   }
   function setSyncStatus(message, status) {
     const badge = $('syncStatus');
     if (!badge) return;
     badge.textContent = message;
     badge.dataset.status = status;
+  }
+  async function loadReferralInfo() {
+    if (!telegramInitData || !serverEconomyEnabled || referralLoading) return;
+    referralLoading = true; referralError = false; renderReferralCard();
+    try {
+      const result = await postToCloud({ action: 'get_referral_info', initData: telegramInitData });
+      if (result.ok !== true) throw new Error('Referral info unavailable');
+      referralInfo = result; referralError = false;
+    } catch (error) {
+      referralInfo = null; referralError = true;
+      console.error('[Pelmeni Clicker] Referral info failed.', error.message);
+    } finally {
+      referralLoading = false; renderReferralCard(); window.PelmeniI18n.apply();
+    }
+  }
+  function renderReferralCard() {
+    const feedback = $('referralFeedback');
+    const content = $('referralContent');
+    const linkContent = $('referralLinkContent');
+    if (!feedback || !content) return;
+    const link = referralInfo?.invite_url || '';
+    const input = $('referralLink');
+    const copy = $('copyReferralLink');
+    const share = $('shareReferralLink');
+    content.hidden = !referralInfo;
+    if (linkContent) linkContent.hidden = !link;
+    copy.disabled = !link; share.disabled = !link;
+    input.value = link;
+    if (!telegramInitData) feedback.textContent = 'Open the game in Telegram to get your invite link.';
+    else if (!serverEconomyEnabled) feedback.textContent = 'Referral rewards require an activated server profile.';
+    else if (referralLoading) feedback.textContent = 'Loading referral details…';
+    else if (referralError) feedback.textContent = 'Referral service is temporarily unavailable. Try again later.';
+    else if (referralInfo?.invited_status === 'pending') feedback.textContent = 'You joined through an invite. Complete your first batch to receive 50 dumplings.';
+    else if (referralInfo?.invited_status === 'rewarded') feedback.textContent = 'Your first-batch invite reward has been completed.';
+    else if (referralInfo?.referral_enabled === false) feedback.textContent = 'Invites are paused while the referral feature is being prepared.';
+    else if (referralInfo && !link) feedback.textContent = 'The Telegram Mini App link is not configured yet.';
+    else if (referralInfo) feedback.textContent = referralInfo.total_invited === 0 ? 'No invites yet. Share your link with a friend.' : 'Your invite link is ready.';
+    else feedback.textContent = 'Referral details will appear here.';
+
+    if (referralInfo && link) {
+      $('referralTotal').textContent = Number(referralInfo.total_invited || 0).toLocaleString();
+      $('referralPending').textContent = Number(referralInfo.pending_invited || 0).toLocaleString();
+      $('referralRewarded').textContent = Number(referralInfo.rewarded_invited || 0).toLocaleString();
+      $('referralEarned').textContent = Number(referralInfo.total_referral_rewards || 0).toLocaleString();
+      const list = $('referralInvites');
+      list.replaceChildren();
+      for (const invite of Array.isArray(referralInfo.invites) ? referralInfo.invites : []) {
+        const item = document.createElement('li');
+        const status = document.createElement('span');
+        status.textContent = invite.status === 'rewarded' ? 'Completed' : 'Waiting for first batch';
+        item.append(status);
+        list.append(item);
+      }
+    }
+  }
+  async function copyReferralLink() {
+    const link = referralInfo?.invite_url;
+    if (!link) return;
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(link);
+      else {
+        const field = $('referralLink'); field.focus(); field.select();
+        if (!document.execCommand('copy')) throw new Error('Copy unavailable');
+      }
+      toast('Invite link copied.');
+    } catch (error) {
+      toast('Could not copy the invite link. Select and copy it manually.');
+    }
+  }
+  async function shareReferralLink() {
+    const link = referralInfo?.invite_url;
+    if (!link) return;
+    const text = 'Join me in Pelmeni Clicker!';
+    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+    try {
+      if (typeof telegramWebApp?.openTelegramLink === 'function') telegramWebApp.openTelegramLink(shareUrl);
+      else if (navigator.share) await navigator.share({ title: 'Pelmeni Clicker', text, url: link });
+      else if (!window.open(shareUrl, '_blank', 'noopener,noreferrer')) throw new Error('Share window blocked');
+      toast('Invite link shared.');
+    } catch (error) {
+      if (error.name !== 'AbortError') toast('Could not open the share dialog.');
+    }
   }
   function toast(message) {
     const el = $('toast');
@@ -383,6 +567,12 @@
     if (countdown) countdown.textContent = rules.utcMidnightCountdown(Date.now());
   }
   function claimStreakReward() {
+    if (serverEconomyEnabled) {
+      runEconomyCommand('claim_streak').then(result => {
+        if (result?.operation?.status === 'applied') toast(`Streak reward received: +${result.operation.result.dumplings} dumplings.`);
+      });
+      return true;
+    }
     const today = nowDay();
     const claim = rules.prepareStreakRewardClaim(state, today);
     if (!claim) return false;
@@ -548,6 +738,12 @@
     achievementAnimationKinds.clear();
   }
   function claimAchievement(id) {
+    if (serverEconomyEnabled) {
+      runEconomyCommand('claim_achievement', { achievementId: id }).then(result => {
+        if (result?.operation?.status === 'applied') toast(`Achievement reward received: +${result.operation.result.dumplings} dumplings.`);
+      });
+      return true;
+    }
     const definition = achievementDefinitions.find(item => item.id === id);
     const claim = rules.prepareAchievementClaim(state, definition);
     if (!claim) return false;
@@ -561,7 +757,9 @@
   function updateBatchFields() {
     const batches = state.activeBatches;
     const ready = firstReadyBatch();
+    const readyCount = batches.filter(batch => Date.now() >= batch.endsAt).length;
     const secondUnlocked = capacity() === 2 || Boolean(batchForPot(2));
+    $('potStateIndicators').classList.toggle('has-two-pots', secondUnlocked);
     const art = $('kitchenArt');
     art.classList.toggle('second-pot-unlocked', secondUnlocked);
     art.classList.toggle('cooking', batches.some(batch => Date.now() < batch.endsAt));
@@ -570,6 +768,11 @@
       const batch = batchForPot(pot);
       const isReady = Boolean(batch && Date.now() >= batch.endsAt);
       const isCooking = Boolean(batch && !isReady);
+      const stateLabel = isReady ? 'ready' : isCooking ? 'cooking' : 'free';
+      const indicator = $(`potIndicator${pot}`);
+      indicator.dataset.state = stateLabel;
+      indicator.setAttribute('aria-label', `Pot ${pot}: ${stateLabel}`);
+      if (pot === 2) indicator.hidden = !secondUnlocked;
       art.classList.toggle(`pot-${pot}-cooking`, isCooking);
       art.classList.toggle(`pot-${pot}-ready`, isReady);
       const potArt = art.querySelector(pot === 1 ? '.main-pot' : '.second-pot-art');
@@ -592,11 +795,13 @@
         dumplings.style.opacity = isReady ? '1' : '0';
       }
       if (steam) {
-        steam.style.display = isCooking || isReady ? 'inline' : 'none';
-        steam.style.visibility = isCooking || isReady ? 'visible' : 'hidden';
+        steam.style.display = isReady ? 'inline' : 'none';
+        steam.style.visibility = isReady ? 'visible' : 'hidden';
       }
       const button = pot === 1 ? $('cookButton') : $('cookButton2');
       const label = pot === 1 ? $('buttonText') : $('buttonText2');
+      button.classList.toggle('pot-ready', isReady);
+      button.classList.toggle('pot-cooking', isCooking);
       if (pot === 2) button.hidden = !secondUnlocked;
       if (secondUnlocked) label.textContent = isReady ? `Collect Pot ${pot}` : isCooking ? `P${pot} · ${formatTime(batch.endsAt - Date.now())}` : `Start Pot ${pot}`;
       else if (pot === 1) label.textContent = isReady ? 'Collect dumplings' : isCooking ? `Cooking · ${formatTime(batch.endsAt - Date.now())}` : 'Start cooking';
@@ -606,18 +811,16 @@
     $('cookActions').classList.toggle('two-pots', secondUnlocked);
     $('gameCard').classList.toggle('cooking', batches.some(batch => Date.now() < batch.endsAt));
     $('gameCard').classList.toggle('ready', Boolean(ready));
-    $('statusText').textContent = ready ? `Pot ${ready.pot} is ready to collect` : batches.length ? `${batches.length} ${batches.length === 1 ? 'pot is' : 'pots are'} cooking` : 'Kitchen is ready';
-    $('artStatus').textContent = ready ? `POT ${ready.pot} · READY TO COLLECT` : batches.length ? 'POT ON · GOOD THINGS TAKE TIME' : 'FRESH FROM THE KITCHEN';
-    $('batchTag').textContent = ready ? `POT ${ready.pot} · READY` : batches.length ? `COOKING · ${batches.length}/${capacity()}` : 'NEW BATCH';
-    $('timerLabel').textContent = ready ? `POT ${ready.pot} COMPLETE` : batches.length ? 'TIME LEFT · NEXT POT' : 'COOKING TIME';
+    $('statusText').textContent = readyCount > 1 ? 'Both pots are ready' : ready ? `Pot ${ready.pot} is ready` : batches.length ? `${batches.length} ${batches.length === 1 ? 'pot cooking' : 'pots cooking'}` : 'Kitchen is ready';
     const displayBatch = ready || batches.filter(batch => Date.now() < batch.endsAt).sort((a,b) => a.endsAt-b.endsAt)[0];
-    $('timer').textContent = ready ? 'READY!' : displayBatch ? formatTime(displayBatch.endsAt - Date.now()) : formatTime(cookDurationMs());
+    $('progressTrack').style.visibility = batches.length === 0 ? 'hidden' : 'visible';
     $('progress').style.width = ready ? '100%' : displayBatch ? `${Math.min(100, Math.max(0, (Date.now() - displayBatch.startedAt) / displayBatch.durationMs * 100))}%` : '0%';
-    $('cookHint').textContent = ready ? `Pot ${ready.pot} is ready. Collect its dumplings with the matching button.` : batches.length >= capacity() ? 'Both pots are cooking. Collect a batch when it is ready.' : batches.length ? 'The other pot is free. Start a batch there while this one cooks.' : `A fresh batch takes ${formatTime(cookDurationMs())}. You can close the app and return later.`;
+    $('chefMessage').textContent = readyCount > 1 ? 'Nice work, chef!' : ready ? 'Fresh dumplings!' : batches.length >= capacity() ? 'Smells good!' : batches.length ? 'Keep it simmering!' : 'Let’s make dumplings!';
+    $('cookHint').textContent = readyCount > 1 ? 'Collect either pot with its matching button.' : ready ? 'Collect the dumplings with the matching button.' : batches.length >= capacity() ? 'Collect each batch when it is ready.' : batches.length ? 'Start a batch in the other pot.' : `A fresh batch takes ${formatTime(cookDurationMs())}. You can close the app and return later.`;
     const range = rules.batchDumplingRange(state.upgradeLevels, (state.equipped.includes('herb-pot') ? 2 : 0) + (state.equipped.includes('wooden-spoon') ? 3 : 0));
     $('rewardNote').innerHTML = `<span>✦</span> <b>${range.min}–${range.max} dumplings</b> per batch`;
     $('activeBatchList').innerHTML = '';
-    window.PelmeniI18n.apply();
+    window.PelmeniI18n.apply($('gameCard'));
   }
   function render() {
     $('balance').textContent = state.balance.toLocaleString('en-US');
@@ -642,9 +845,16 @@
     $('kitchenArt').classList.toggle('decor-wooden-spoon', state.equipped.includes('wooden-spoon'));
     updateBatchFields();
     renderLevelledUpgrades(); renderDailyTasks(); renderAchievements();
+    renderReferralCard();
     window.PelmeniI18n.apply();
   }
   function startBatch(pot = 1) {
+    if (serverEconomyEnabled) {
+      runEconomyCommand('start_batch', { pot }).then(result => {
+        if (result?.operation?.status === 'applied') toast('The pot is on. See you when it is ready!');
+      });
+      return true;
+    }
     if (pot > capacity() || batchForPot(pot)) return false;
     const startedAt = Date.now();
     const durationMs = cookDurationMs();
@@ -669,6 +879,20 @@
     state.batchDurationMs = primary?.durationMs ?? null;
   }
   function collectBatch(id) {
+    if (serverEconomyEnabled) {
+      const batch = state.activeBatches.find(item => item.id === id);
+      if (!batch) return false;
+      runEconomyCommand('collect_batch', { batchId: id }).then(result => {
+        if (result?.operation?.status === 'applied') {
+          playDumplingCollection(batch.pot);
+          if (result.operation.result.referral?.status === 'rewarded') {
+            toast('Your first batch is complete. You and your inviter received 50 dumplings each.');
+            loadReferralInfo();
+          } else toast(`Collected ${result.operation.result.dumplings} dumplings.`);
+        }
+      });
+      return true;
+    }
     const batch = state.activeBatches.find(item => item.id === id);
     if (!batch || Date.now() < batch.endsAt) return false;
     playDumplingCollection(batch.pot);
@@ -721,6 +945,12 @@
     if (levelButton) {
       const definition = rules.UPGRADE_DEFINITIONS.find(item => item.id === levelButton.dataset.levelUpgrade);
       if (!definition) return;
+      if (serverEconomyEnabled) {
+        runEconomyCommand('purchase_upgrade', { upgradeId: definition.id }).then(result => {
+          if (result?.operation?.status === 'applied') toast(`${definition.name} upgraded to level ${result.operation.result.level}.`);
+        });
+        return;
+      }
       const quote = rules.upgradePurchaseQuote(state, definition);
       if (!quote.allowed) {
         if (quote.reason === 'insufficient-dumplings') toast(`You need ${quote.cost - state.balance} more dumplings.`);
@@ -736,6 +966,19 @@
     const item = { 'herb-pot': ['Fresh herb pots',100], 'blue-tile': ['Blue kitchen tiles',50], 'wooden-spoon': ['Carved wooden spoon',200], 'second-pot': ['Second Pot',1500] }[legacyButton.dataset.upgrade];
     if (!item) return;
     const id = legacyButton.dataset.upgrade;
+    if (serverEconomyEnabled) {
+      if (state.upgrades.includes(id)) {
+        const equipped = !state.equipped.includes(id);
+        runEconomyCommand('set_decoration_equipped', { decorationId: id, equipped }).then(result => {
+          if (result?.operation?.status === 'applied') toast(equipped ? 'Decoration equipped.' : 'Decoration removed.');
+        });
+      } else {
+        runEconomyCommand('purchase_decoration', { decorationId: id }).then(result => {
+          if (result?.operation?.status === 'applied') toast(`${item[0]} added to your kitchen.`);
+        });
+      }
+      return;
+    }
     if (state.upgrades.includes(id)) {
       const removing = state.equipped.includes(id);
       state.equipped = removing ? state.equipped.filter(value => value !== id) : [...state.equipped, id];
@@ -752,6 +995,12 @@
     const task = state.dailyTasks[id];
     if (id.startsWith('level-')) {
       const level = Number(id.slice('level-'.length));
+      if (serverEconomyEnabled) {
+        runEconomyCommand('claim_level', { level }).then(result => {
+          if (result?.operation?.status === 'applied') toast(`Level ${level} reward: +${result.operation.result.dumplings} dumplings.`);
+        });
+        return;
+      }
       const threshold = rules.LEVEL_THRESHOLDS[level - 1];
       if (!Number.isSafeInteger(level) || level < 2 || level > 10 || state.levelClaims.includes(level) || state.score < threshold) return;
       state.levelClaims.push(level);
@@ -761,6 +1010,13 @@
       return;
     }
     const dailyDefinition = dailyTaskSet().find(item => item.id === id);
+    if (serverEconomyEnabled) {
+      if (!dailyDefinition) return;
+      runEconomyCommand('claim_task', { taskId: id }).then(result => {
+        if (result?.operation?.status === 'applied') toast(`Daily task complete: +${result.operation.result.dumplings} dumplings.`);
+      });
+      return;
+    }
     if (state.dailyDate !== nowDay() || !task || !dailyDefinition || !rules.taskClaimAllowed({ ...dailyDefinition, claimed: task.claimed })) return;
     task.claimed = true; addDumplings(dailyDefinition.reward);
     if (id === 'cook') { state.taskClaimedOn = nowDay(); state.taskBalanceRewardVersion = 1; }
@@ -771,7 +1027,8 @@
     if (button) claimAchievement(button.dataset.claimAchievement);
   });
   $('claimStreakButton').addEventListener('click', claimStreakReward);
-  $('languageToggle').addEventListener('click', () => window.PelmeniI18n.toggle());
+  $('copyReferralLink').addEventListener('click', copyReferralLink);
+  $('shareReferralLink').addEventListener('click', shareReferralLink);
   document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => {
     const tab = button.dataset.tab;
     document.querySelectorAll('.nav-item').forEach(item => {
@@ -781,6 +1038,7 @@
       else item.removeAttribute('aria-current');
     });
     document.querySelectorAll('.screen').forEach(screen => screen.classList.toggle('active', screen.dataset.screen === tab));
+    if (tab === 'tasks' && serverEconomyEnabled) loadReferralInfo();
     window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }));
   try {
@@ -792,6 +1050,7 @@
   initializeState();
   setInterval(() => {
     if (!stateReady) return;
+    if (serverEconomyEnabled) { updateBatchFields(); updateStreakCountdown(); return; }
     const today = nowDay();
     if (rules.validUtcDay(today) && (!rules.validUtcDay(state.dailyDate) || today > state.dailyDate)) {
       applyDailyState(); ensureAchievements(); saveState(); render();

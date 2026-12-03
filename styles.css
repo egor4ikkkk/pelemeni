@@ -122,12 +122,12 @@ body[data-theme="light"] :focus-visible{outline-color:#087bad}
 .main-pot .steam-svg,.second-pot-art .steam-svg{opacity:0;animation:none;transition:opacity .25s ease}
 .steam-stream{opacity:0;transition:opacity .2s ease}
 .main-pot .pot-lid,.second-pot-art .pot-lid{visibility:hidden;opacity:0;pointer-events:none;transform-box:fill-box;transform-origin:center bottom;will-change:transform}
-.pot-one-ready .main-pot .dumplings,.pot-two-ready .second-pot-art .dumplings{opacity:1}
-.pot-one-ready .main-pot .steam-svg,.pot-two-ready .second-pot-art .steam-svg{opacity:1;filter:drop-shadow(0 0 5px #bfeaff)}
-.pot-one-ready .main-pot .steam-stream,.pot-two-ready .second-pot-art .steam-stream{opacity:.52;animation:steamWisp 1.9s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-.pot-one-ready .main-pot .steam-stream-two,.pot-two-ready .second-pot-art .steam-stream-two{animation-delay:-.63s}
-.pot-one-ready .main-pot .steam-stream-three,.pot-two-ready .second-pot-art .steam-stream-three{animation-delay:-1.26s}
-.pot-one-cooking .main-pot .pot-lid,.pot-two-cooking .second-pot-art .pot-lid{visibility:visible;opacity:1}
+.pot-1-ready .main-pot .dumplings,.pot-2-ready .second-pot-art .dumplings{opacity:1}
+.pot-1-ready .main-pot .steam-svg,.pot-2-ready .second-pot-art .steam-svg{opacity:1;filter:drop-shadow(0 0 5px #bfeaff)}
+.pot-1-ready .main-pot .steam-stream,.pot-2-ready .second-pot-art .steam-stream{opacity:.52;animation:steamWisp 1.9s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.pot-1-ready .main-pot .steam-stream-two,.pot-2-ready .second-pot-art .steam-stream-two{animation-delay:-.63s}
+.pot-1-ready .main-pot .steam-stream-three,.pot-2-ready .second-pot-art .steam-stream-three{animation-delay:-1.26s}
+.pot-1-cooking .main-pot .pot-lid,.pot-2-cooking .second-pot-art .pot-lid{visibility:visible;opacity:1}
 .decor-herbs .flower-bloom{filter:drop-shadow(0 1px 2px #34204199)}
 @keyframes lidBoil{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-4px) rotate(1.5deg)}}
 @keyframes steamWisp{0%{transform:translateY(2px) scale(.8);opacity:0}20%{opacity:.62}72%{transform:translateY(-11px) scale(1.06);opacity:.38}100%{transform:translateY(-17px) scale(1.15);opacity:0}}
@@ -146,17 +146,11 @@ body[data-theme="light"] :focus-visible{outline-color:#087bad}
 .burner-flame{opacity:0;fill:#49caff;pointer-events:none;transition:opacity .2s ease;filter:drop-shadow(0 0 2px #36bfff)}
 .main-pot.burner-on .burner-flame,.second-pot-art.burner-on .burner-flame{opacity:.9;animation:burnerFlicker .72s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center bottom}
 @keyframes burnerFlicker{from{opacity:.68;filter:drop-shadow(0 0 2px #36bfff);transform:translateY(0) scaleY(.92)}to{opacity:1;filter:drop-shadow(0 0 5px #36bfff);transform:translateY(-1px) scaleY(1.04)}}
-@media(prefers-reduced-motion:reduce){.main-pot.burner-on .burner-flame,.second-pot-art.burner-on .burner-flame{animation:none;opacity:.85;transform:none}.pot-one-cooking .main-pot .pot-lid,.pot-two-cooking .second-pot-art .pot-lid{animation:none!important}.pot-one-ready .main-pot .steam-stream,.pot-two-ready .second-pot-art .steam-stream{animation:none!important;transform:none!important;opacity:.6}}
+@media(prefers-reduced-motion:reduce){.main-pot.burner-on .burner-flame,.second-pot-art.burner-on .burner-flame{animation:none;opacity:.85;transform:none}.pot-1-cooking .main-pot .pot-lid,.pot-2-cooking .second-pot-art .pot-lid{animation:none!important}.pot-1-ready .main-pot .steam-stream,.pot-2-ready .second-pot-art .steam-stream{animation:none!important;transform:none!important;opacity:.6}}
 
-/* Subtle steam while covered, then a clearer plume once the batch is ready. */
-.pot-one-cooking .main-pot .steam-svg,.pot-two-cooking .second-pot-art .steam-svg{opacity:.48;filter:drop-shadow(0 0 3px #bfeaff)}
-.pot-one-cooking .main-pot .steam-stream,.pot-two-cooking .second-pot-art .steam-stream{opacity:.32;animation:steamBoilWisp 1.35s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-.pot-one-cooking .main-pot .steam-stream-two,.pot-two-cooking .second-pot-art .steam-stream-two{animation-delay:-.45s}
-.pot-one-cooking .main-pot .steam-stream-three,.pot-two-cooking .second-pot-art .steam-stream-three{animation-delay:-.9s}
-@keyframes steamBoilWisp{0%,100%{transform:translateY(2px) scale(.88);opacity:.12}50%{transform:translateY(-6px) scale(1.02);opacity:.48}}
 .dumplings-collect-fx{pointer-events:none;transform-box:fill-box;transform-origin:center;animation: dumplingsCollect .48s cubic-bezier(.2,.75,.3,1) forwards}
 @keyframes dumplingsCollect{0%{opacity:1;transform:translateY(0) scale(1)}45%{opacity:.96;transform:translateY(-13px) scale(1.08)}100%{opacity:0;transform:translateY(-31px) scale(.86)}}
-@media(prefers-reduced-motion:reduce){.pot-one-cooking .main-pot .steam-stream,.pot-two-cooking .second-pot-art .steam-stream{animation:none;transform:none;opacity:.3}.dumplings-collect-fx{animation-duration:.12s}}
+@media(prefers-reduced-motion:reduce){.dumplings-collect-fx{animation-duration:.12s}}
 
 /* Responsive illustrated decoration icons and stronger light-theme separation. */
 .decor-upgrade-art{width:49px;height:49px;aspect-ratio:1;padding:5px;overflow:hidden;background:linear-gradient(145deg,#214e70,#123454)}
@@ -185,7 +179,7 @@ body[data-theme="light"] .streak-utc-badge{border-color:#cdbb91;color:#755a25;ba
 body[data-theme="light"] .streak-reward-box{border-color:#d5c69e;background:#ffffffc9}body[data-theme="light"] .streak-reward-heading>span{color:#536e80}body[data-theme="light"] .streak-reward-heading>strong{color:#855700}body[data-theme="light"] .streak-reward-box>p{color:#334e60}body[data-theme="light"] .streak-after-claim{color:#536e80}body[data-theme="light"] .streak-after-claim>span{color:#355a70}body[data-theme="light"] .streak-after-claim>div strong{color:#805400}body[data-theme="light"] .achievement-progress{color:#52697a}
 @keyframes streakEmblemGlow{from{transform:translateY(0);box-shadow:0 0 0 5px #ffcb6024,0 7px 16px #0004}to{transform:translateY(-2px);box-shadow:0 0 0 8px #ffcb603b,0 10px 22px #0005}}
 @media(max-width:380px){.streak-panel{padding:12px}.streak-emblem{width:68px;height:68px}.streak-emblem svg{width:48px;height:48px}.streak-reward-box{padding:10px}}
-@media(prefers-reduced-motion:reduce){.pot-one-ready .main-pot .steam-stream,.pot-two-ready .second-pot-art .steam-stream{animation:none;transform:none;opacity:.62}.streak-emblem{animation:none}.streak-claim-button{transition:none}}
+@media(prefers-reduced-motion:reduce){.pot-1-ready .main-pot .steam-stream,.pot-2-ready .second-pot-art .steam-stream{animation:none;transform:none;opacity:.62}.streak-emblem{animation:none}.streak-claim-button{transition:none}}
 
 /* Prevent accidental browser zoom while keeping vertical scrolling and taps available. */
 html,
@@ -274,14 +268,13 @@ a,
 
 /* The cooking lid is state-driven; animate only the lid, never the pot or stove. */
 .main-pot .pot-lid,.second-pot-art .pot-lid{will-change:auto}
-.pot-one-cooking .main-pot .pot-lid,.pot-two-cooking .second-pot-art .pot-lid{animation:lidBoil 1.15s ease-in-out infinite;will-change:transform}
+.pot-1-cooking .main-pot .pot-lid,.pot-2-cooking .second-pot-art .pot-lid{animation:lidBoil 1.15s ease-in-out infinite;will-change:transform}
 
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition-duration:.01ms!important;transition-delay:0ms!important;scroll-behavior:auto!important}
-  .pot-one-cooking .main-pot .pot-lid,.pot-two-cooking .second-pot-art .pot-lid{transform:none!important}
+  .pot-1-cooking .main-pot .pot-lid,.pot-2-cooking .second-pot-art .pot-lid{transform:none!important}
   .main-pot.burner-on .burner-flame,.second-pot-art.burner-on .burner-flame{opacity:.85!important;transform:none!important}
-  .pot-one-cooking .main-pot .steam-stream,.pot-two-cooking .second-pot-art .steam-stream{opacity:.3!important;transform:none!important}
-  .pot-one-ready .main-pot .steam-stream,.pot-two-ready .second-pot-art .steam-stream{opacity:.6!important;transform:none!important}
+  .pot-1-ready .main-pot .steam-stream,.pot-2-ready .second-pot-art .steam-stream{opacity:.6!important;transform:none!important}
   .dumplings-collect-fx{opacity:0!important}
 }
 
@@ -300,10 +293,87 @@ a,
 .topbar{gap:8px;min-width:0}
 .brand{min-width:0;flex:0 1 auto;white-space:nowrap}
 .topbar-actions{min-width:0;max-width:52%;flex:0 1 auto}
-.language-toggle{flex:none;min-height:30px;padding:4px 8px;border:1px solid #2a5877;border-radius:9px;background:#102d49;color:#d9effc;font-size:9px;font-weight:900;cursor:pointer}
 .sync-status{display:block;min-width:0;max-width:100%;overflow:visible;overflow-wrap:anywhere;text-overflow:clip;white-space:normal;text-align:center;line-height:1.25}
 @media(max-width:360px){
   .brand{gap:7px;font-size:10px;letter-spacing:.8px}
   .brand-icon{width:32px;height:32px}
   .sync-status{padding:5px 7px;font-size:7px}
 }
+.referral-card{margin-top:14px;padding:15px;border:1px solid #285170;border-radius:17px;background:linear-gradient(145deg,#123653,#0d243c)}
+.referral-heading{display:flex;align-items:center;gap:10px}.referral-symbol{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#1b4b6b;color:#76ccf8;font-size:23px}.referral-heading small{font-size:7px;letter-spacing:1px;color:#8fb2cb;font-weight:800}.referral-heading h2{margin:3px 0 0;font-size:15px}.referral-card>p{margin:10px 0;color:#a6bdcf;font-size:10px;line-height:1.45}.referral-feedback{padding:9px 10px;border:1px solid #285170;border-radius:10px;background:#0b2239;color:#c3d6e5;font-size:9px;line-height:1.4}.referral-content{margin-top:10px}.referral-link-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.referral-link-row input{min-width:0;width:100%;height:35px;padding:0 8px;border:1px solid #315a77;border-radius:8px;background:#081b2e;color:#e1f3ff;font-size:8px}.referral-action{padding:0 9px;border:1px solid #3a6e8d;border-radius:8px;background:#174361;color:#dff4ff;font-size:8px;font-weight:800;white-space:nowrap;cursor:pointer}.referral-action:disabled{opacity:.45;cursor:default}.referral-stats{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}.referral-stats>div{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:8px;border:1px solid #244763;border-radius:9px;background:#0c2942}.referral-stats small{color:#9ab5c9;font-size:8px;line-height:1.25}.referral-stats strong{color:#f5d284;font-size:13px}.referral-invites{display:grid;gap:5px;max-height:160px;overflow:auto;margin:8px 0 0;padding:0;list-style:none}.referral-invites li{display:flex;justify-content:space-between;padding:7px 9px;border-radius:8px;background:#0a2035;color:#c8dbe9;font-size:8px}.referral-note{display:block;margin-top:8px;color:#809db3;font-size:7px;line-height:1.4}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:390px){.referral-link-row{grid-template-columns:minmax(0,1fr) auto}.referral-link-row input{grid-column:1/-1}.referral-action{min-height:34px}}
+
+/* Improve reading comfort and make the cooking actions easier to scan. */
+.overline,.balance-pill small,.timer-label,.batch-tag,.art-caption,
+.stat-card small,.stat-tail,.season-banner small,.task-tag,.task-copy>small,
+.task-reward small,.fine-print,.leader-card small,.local-tag,
+.profile-caption,.profile-stats small,.referral-heading small,
+.referral-note,.referral-feedback,.referral-stats small,.referral-invites li {
+  font-size:10px;
+}
+.balance-pill small,.timer-label,.batch-tag,.art-caption,.stat-card small,
+.stat-tail,.season-banner small,.task-tag,.leader-card small,.local-tag,
+.profile-caption,.profile-stats small,.referral-heading small {
+  letter-spacing:.45px;
+}
+.cook-state,.cook-hint,.reward-note,.upgrade-copy p,.task-copy p,
+.page-heading p,.empty-state p,.note-card p {font-size:12px;line-height:1.5}
+.cook-hint{min-height:18px}
+.cook-actions.two-pots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.cook-actions.two-pots .primary-button{height:52px;padding:0 25px 0 10px;font-size:12px;line-height:1.2}
+.cook-actions.two-pots .button-arrow{right:10px}
+.second-cook-button{background:linear-gradient(180deg,#9bdcff,#52b8ed 60%,#2787bf);color:#082b43;box-shadow:0 4px 0 #17628f,0 8px 16px #2c9bd42a}
+.primary-button.pot-ready,.second-cook-button.pot-ready{background:linear-gradient(180deg,#9aefc5,#55d7a2 60%,#35ae7d);color:#073a2a;box-shadow:0 4px 0 #247a59,0 8px 16px #35ae7d2a}
+.primary-button.pot-cooking,.second-cook-button.pot-cooking{filter:saturate(.6);opacity:.78}
+.nav-item{font-size:10px}
+.nav-item svg{width:22px;height:22px}
+.nav-item.selected{border-radius:11px;background:#153550;box-shadow:inset 0 0 0 1px #315572}
+.profile-detail-card>span{font-size:11px;line-height:1.4}
+.referral-card>p{font-size:12px;line-height:1.5}
+.referral-link-row input,.referral-action{font-size:10px}
+body[data-theme="light"] .second-cook-button{background:linear-gradient(180deg,#b8eaff,#72c7ef 60%,#399bd0);color:#12354c}
+body[data-theme="light"] .nav-item.selected{background:#e8f2f7;box-shadow:inset 0 0 0 1px #c5d8e2}
+@media(max-width:360px){.cook-actions.two-pots{grid-template-columns:1fr}.cook-actions.two-pots .primary-button{height:46px}}
+.progress-track{margin-top:16px}
+.pot-1-ready .main-pot .steam-svg,.pot-2-ready .second-pot-art .steam-svg{opacity:.82;filter:drop-shadow(0 0 4px #bfeaff)}
+.pot-1-ready .main-pot .steam-stream,.pot-2-ready .second-pot-art .steam-stream{opacity:.62;stroke:#eefaff;stroke-width:5;animation:readySteamLift 2.6s ease-in-out infinite}
+.pot-1-ready .main-pot .steam-stream-two,.pot-2-ready .second-pot-art .steam-stream-two{animation-delay:-.86s}
+.pot-1-ready .main-pot .steam-stream-three,.pot-2-ready .second-pot-art .steam-stream-three{animation-delay:-1.72s}
+.pot-1-ready .main-pot .steam-stream-four,.pot-2-ready .second-pot-art .steam-stream-four{animation-delay:-.34s}
+.pot-1-ready .main-pot .steam-stream-five,.pot-2-ready .second-pot-art .steam-stream-five{animation-delay:-1.18s}
+.pot-1-ready .main-pot .steam-stream-six,.pot-2-ready .second-pot-art .steam-stream-six{animation-delay:-2.02s}
+.pot-1-ready .main-pot .steam-stream-seven,.pot-2-ready .second-pot-art .steam-stream-seven{animation-delay:-.6s}
+.pot-1-ready .main-pot .steam-stream-eight,.pot-2-ready .second-pot-art .steam-stream-eight{animation-delay:-1.44s}
+.pot-1-ready .main-pot .steam-stream-nine,.pot-2-ready .second-pot-art .steam-stream-nine{animation-delay:-2.28s}
+.pot-1-ready .main-pot .steam-stream-ten,.pot-2-ready .second-pot-art .steam-stream-ten{animation-delay:-.48s}
+.pot-1-ready .main-pot .steam-stream-eleven,.pot-2-ready .second-pot-art .steam-stream-eleven{animation-delay:-1.12s}
+.pot-1-ready .main-pot .steam-stream-twelve,.pot-2-ready .second-pot-art .steam-stream-twelve{animation-delay:-1.76s}
+.pot-1-ready .main-pot .steam-stream-thirteen,.pot-2-ready .second-pot-art .steam-stream-thirteen{animation-delay:-2.4s}
+@keyframes readySteamLift{0%{transform:translateY(3px) scale(.82);opacity:0}14%{opacity:.68}68%{transform:translateY(-14px) scale(1.05);opacity:.58}100%{transform:translateY(-26px) scale(1.14);opacity:0}}
+.pot-state-indicators{display:flex;align-items:center;gap:7px;flex:none}
+.pot-state-indicator{position:relative;display:flex;align-items:center;justify-content:center;gap:3px;width:40px;height:38px;padding:4px;border:1px solid #365a73;border-radius:16px;background:linear-gradient(145deg,#173b56,#102b43);color:#89a9bf;box-shadow:inset 0 1px #ffffff12;transition:background .22s,border-color .22s,color .22s,box-shadow .22s,transform .22s}
+.pot-state-indicators.has-two-pots .pot-state-indicator{width:49px}
+.pot-state-indicators:not(.has-two-pots) .pot-indicator-number{display:none}
+.pot-state-indicator[hidden]{display:none}
+.pot-indicator-number{font-size:10px;font-weight:900;line-height:1}
+.pot-state-indicator svg{width:27px;height:27px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.indicator-bubble,.indicator-steam{transform-box:fill-box;transform-origin:center}
+.pot-indicator-body{fill:currentColor;fill-opacity:.12}
+.pot-indicator-rim,.pot-indicator-handles{stroke-width:1.9}
+.pot-indicator-handles{stroke-width:1.4}
+.pot-indicator-highlight{stroke:#ffffff42;stroke-width:1.1}
+.indicator-bubble,.indicator-steam{opacity:0}
+.pot-state-indicator[data-state="cooking"]{border-color:#419bca;background:linear-gradient(145deg,#195377,#123650);color:#78d5ff;box-shadow:inset 0 1px #ffffff20,0 0 13px #48b5f529;transform:translateY(-1px)}
+.pot-state-indicator[data-state="cooking"] .indicator-bubble{opacity:.95;fill:#d7f6ff;stroke:none;animation:indicatorBubble .95s ease-in-out infinite}
+.pot-state-indicator[data-state="cooking"] .bubble-two{animation-delay:-.33s}
+.pot-state-indicator[data-state="cooking"] .bubble-three{animation-delay:-.64s}
+.pot-state-indicator[data-state="ready"]{border-color:#5bbd94;background:linear-gradient(145deg,#1d624d,#154331);color:#92f0bf;box-shadow:inset 0 1px #ffffff22,0 0 15px #58d7a23b;transform:translateY(-1px)}
+.pot-state-indicator[data-state="ready"] .indicator-steam{opacity:.74;stroke:#e2fff0;stroke-width:1.8;animation:indicatorSteam 1.65s ease-in-out infinite}
+.pot-state-indicator[data-state="ready"] .steam-two{animation-delay:-.55s}
+.pot-state-indicator[data-state="ready"] .steam-three{animation-delay:-1.1s}
+@keyframes indicatorBubble{0%,100%{transform:translateY(1px);opacity:.45}50%{transform:translateY(-2px);opacity:1}}
+@keyframes indicatorSteam{0%,100%{transform:translateY(2px);opacity:.28}45%{transform:translateY(-2px);opacity:.88}}
+body[data-theme="light"] .pot-state-indicator{border-color:#c5d5de;background:linear-gradient(145deg,#f6fafc,#e8f0f4);color:#8298a7;box-shadow:inset 0 1px #fff}
+body[data-theme="light"] .pot-state-indicator[data-state="cooking"]{border-color:#62b2d8;background:linear-gradient(145deg,#e9f8ff,#d8effa);color:#218ab8;box-shadow:0 0 12px #218ab820}
+body[data-theme="light"] .pot-state-indicator[data-state="ready"]{border-color:#70c8a4;background:linear-gradient(145deg,#e9fbf2,#d7f4e5);color:#278762;box-shadow:0 0 12px #27876222}
+@media(prefers-reduced-motion:reduce){.pot-state-indicator[data-state="cooking"] .indicator-bubble,.pot-state-indicator[data-state="ready"] .indicator-steam{animation:none}}

@@ -27,9 +27,11 @@ async function hmac(
   key: Uint8Array,
   message: string,
 ): Promise<Uint8Array> {
+  const rawKey = new Uint8Array(key.byteLength);
+  rawKey.set(key);
   const cryptoKey = await crypto.subtle.importKey(
     "raw",
-    key,
+    rawKey,
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
@@ -225,7 +227,95 @@ export default {
         const telegramId = user.id;
         const db = ctx.supabaseAdmin;
 
+        if (requestBody.action === "economy") {
+          const command = requestBody.command;
+          const requestId = requestBody.requestId;
+          if (typeof requestId !== "string" ||
+              !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+            return response({ error: "Invalid requestId" }, 400);
+          }
+
+          const rpcArgs: Record<string, unknown> = {
+            p_telegram_id: telegramId,
+            p_request_id: requestId,
+          };
+          let rpcName: string;
+          switch (command) {
+            case "start_batch":
+              if (requestBody.pot !== 1 && requestBody.pot !== 2) return response({ error: "Invalid pot" }, 400);
+              rpcName = "economy_start_batch"; rpcArgs.p_pot = requestBody.pot; break;
+            case "collect_batch":
+              if (typeof requestBody.batchId !== "string" || requestBody.batchId.length > 64) return response({ error: "Invalid batchId" }, 400);
+              rpcName = "economy_collect_batch"; rpcArgs.p_batch_id = requestBody.batchId; break;
+            case "purchase_upgrade":
+              if (typeof requestBody.upgradeId !== "string" || requestBody.upgradeId.length > 64) return response({ error: "Invalid upgradeId" }, 400);
+              rpcName = "economy_purchase_upgrade"; rpcArgs.p_upgrade_id = requestBody.upgradeId; break;
+            case "purchase_decoration":
+              if (typeof requestBody.decorationId !== "string" || requestBody.decorationId.length > 64) return response({ error: "Invalid decorationId" }, 400);
+              rpcName = "economy_purchase_decoration"; rpcArgs.p_decoration_id = requestBody.decorationId; break;
+            case "set_decoration_equipped":
+              if (typeof requestBody.decorationId !== "string" || typeof requestBody.equipped !== "boolean") return response({ error: "Invalid decoration request" }, 400);
+              rpcName = "economy_set_decoration_equipped"; rpcArgs.p_decoration_id = requestBody.decorationId; rpcArgs.p_equipped = requestBody.equipped; break;
+            case "claim_task":
+              if (typeof requestBody.taskId !== "string" || requestBody.taskId.length > 64) return response({ error: "Invalid taskId" }, 400);
+              rpcName = "economy_claim_task"; rpcArgs.p_task_id = requestBody.taskId; break;
+            case "claim_streak": rpcName = "economy_claim_streak"; break;
+            case "claim_achievement":
+              if (typeof requestBody.achievementId !== "string" || requestBody.achievementId.length > 64) return response({ error: "Invalid achievementId" }, 400);
+              rpcName = "economy_claim_achievement"; rpcArgs.p_achievement_id = requestBody.achievementId; break;
+            case "claim_level":
+              if (!Number.isSafeInteger(requestBody.level)) return response({ error: "Invalid level" }, 400);
+              rpcName = "economy_claim_level"; rpcArgs.p_level = requestBody.level; break;
+            default: return response({ error: "Unknown economy command" }, 400);
+          }
+
+          const { data, error } = await db.rpc(rpcName, rpcArgs);
+          if (error) {
+            console.error("Economy RPC failed:", error.code);
+            return response({ error: "Economy command failed" }, 503);
+          }
+          if (!data || typeof data !== "object" || !data.state) {
+            return response(data ?? { error: "Economy unavailable" }, 409);
+          }
+          return response(data);
+        }
+
         if (requestBody.action === "load") {
+          let visit = await db.rpc("economy_load_visit", { p_telegram_id: telegramId });
+          if (visit.error && visit.error.code !== "PGRST202" && visit.error.code !== "42883") {
+            console.error("Economy load failed:", visit.error.code);
+            return response({ error: "Database read failed" }, 500);
+          }
+          if (!visit.error && visit.data?.error === "profile_not_found") {
+            if (requestBody.clientProtocolVersion !== 1) {
+              return response({ game_state: null });
+            }
+            if (requestBody.hasLocalSave === true) {
+              return response({ error: "local_progress_review_required" }, 409);
+            }
+            const created = await db.rpc("economy_create_profile", { p_telegram_id: telegramId });
+            if (created.error) {
+              console.error("Economy profile creation failed:", created.error.code);
+              return response({ error: "Could not initialize server profile" }, 503);
+            }
+            if (created.data?.ok === true || created.data?.error === "profile_exists") {
+              // Creation is race-safe. Re-read through the same canonical visit
+              // RPC so concurrent legacy saves are observed without overwriting.
+              visit = await db.rpc("economy_load_visit", { p_telegram_id: telegramId });
+              if (visit.error) {
+                console.error("Economy load after initialization failed:", visit.error.code);
+                return response({ error: "Database read failed" }, 500);
+              }
+            } else {
+              return response({ error: "Could not initialize server profile" }, 503);
+            }
+          }
+          if (!visit.error && visit.data?.ok === true) {
+            return response({ game_state: visit.data.state, server_mode: true, revision: visit.data.revision });
+          }
+          if (!visit.error && visit.data?.error !== "profile_not_enabled" && visit.data?.error !== "profile_not_found") {
+            return response(visit.data ?? { error: "Database read failed" }, 409);
+          }
           const { data, error } = await db
             .from("player_state")
             .select("game_state")
@@ -269,6 +359,19 @@ export default {
             MAX_STATE_BYTES
           ) {
             return response({ error: "State too large" }, 413);
+          }
+
+          const { data: control, error: controlError } = await db
+            .from("player_economy_control")
+            .select("server_mode")
+            .eq("telegram_id", telegramId)
+            .maybeSingle();
+          if (!controlError && control?.server_mode === true) {
+            return response({ error: "Server-managed profiles accept economy commands only" }, 409);
+          }
+          if (controlError && controlError.code !== "42P01" && controlError.code !== "PGRST205") {
+            console.error("Economy mode check failed:", controlError.code);
+            return response({ error: "Database write failed" }, 500);
           }
 
           const { error } = await db

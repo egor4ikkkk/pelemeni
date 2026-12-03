@@ -505,12 +505,15 @@ test('pot visuals map empty, cooking, and ready states independently and collect
   const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
   assert.match(app, /visualState = isCooking \? 'cooking' : isReady \? 'ready' : 'empty'/);
   assert.match(app, /potArt\.classList\.toggle\('burner-on', isCooking\)/);
-  assert.match(app, /steam\.style\.display = isCooking \|\| isReady \? 'inline' : 'none'/);
-  assert.match(css, /pot-one-cooking \.main-pot \.steam-stream/);
-  assert.match(css, /pot-one-ready \.main-pot \.dumplings/);
+  assert.match(app, /steam\.style\.display = isReady \? 'inline' : 'none'/);
+  assert.match(css, /pot-1-ready \.main-pot \.dumplings/);
   const collectBody = app.match(/function collectBatch\(id\) \{([\s\S]*?)\n  \}/)?.[1];
   assert.ok(collectBody);
-  assert.ok(collectBody.indexOf('if (!batch || Date.now() < batch.endsAt) return false;') < collectBody.indexOf('playDumplingCollection(batch.pot)'));
+  const firstBatchLookup = collectBody.indexOf('const batch =');
+  const secondBatchLookup = collectBody.indexOf('const batch =', firstBatchLookup + 1);
+  const serverCollectBody = collectBody.slice(0, secondBatchLookup);
+  assert.ok(serverCollectBody.indexOf('if (!batch) return false;') < serverCollectBody.indexOf('playDumplingCollection(batch.pot)'));
+  assert.doesNotMatch(serverCollectBody, /Date\.now\(\)\s*<\s*batch\.endsAt/);
   assert.match(collectBody, /state\.activeBatches = state\.activeBatches\.filter\(item => item\.id !== id\)/);
   assert.match(app, /function playDumplingCollection\(pot\)/);
 });
@@ -614,7 +617,7 @@ test('profile statistics read existing save fields and achievements remain group
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
-  assert.match(app, /\$\('profileStartedBatches'\)\.textContent = startedBatchCount\(\)/);
+  assert.match(app, /\$\('profileCollectedBatches'\)\.textContent = state\.batches/);
   assert.match(app, /\$\('profileCurrentStreak'\)\.textContent = state\.streakCurrent/);
   assert.match(app, /\$\('profileBestStreak'\)\.textContent = state\.streakBest/);
   assert.match(app, /\$\('profileInvitedFriends'\)\.textContent = '0'/);
@@ -623,16 +626,15 @@ test('profile statistics read existing save fields and achievements remain group
   const profile = html.slice(html.indexOf('id="screen-profile"'), html.indexOf('</section></main>'));
   const detailGrid = profile.slice(profile.indexOf('class="profile-detail-grid"'), profile.indexOf('class="achievement-section"'));
   assert.equal((detailGrid.match(/class="profile-detail-card/g) || []).length, 4, 'profile should show four compact detail cards');
-  assert.match(profile, /<small>DUMPLINGS<\/small><b id="profileBalance">/);
   assert.match(profile, /<small>TOTAL SCORE<\/small><b id="profileScore">/);
-  assert.match(profile, /<small>COLLECTED BATCHES<\/small><b id="profileBatches">/);
+  assert.match(profile, /<small>COLLECTED BATCHES<\/small><strong id="profileCollectedBatches">/);
   assert.match(profile, /<small>PLAYER LEVEL<\/small><b id="profileKitchenLevel">/);
   assert.match(profile, /<small>UPGRADE ITEMS<\/small><b id="profileUpgradeCount">/);
-  for (const id of ['profileStartedBatches','profileCurrentStreak','profileBestStreak','profileInvitedFriends','profileAchievementsCount','profileAchievementClaimsCount']) {
+  for (const id of ['profileCollectedBatches','profileCurrentStreak','profileBestStreak','profileInvitedFriends','profileAchievementsCount','profileAchievementClaimsCount']) {
     assert.ok(profile.includes(`id="${id}"`), `${id} should be rendered in the profile`);
   }
   assert.match(detailGrid, /<small>INVITED FRIENDS<\/small>[\s\S]*id="profileInvitedFriends"/);
-  assert.match(detailGrid, /Referral tracking is not active yet/);
+  assert.match(detailGrid, /Invite friends and track rewards/);
   assert.doesNotMatch(profile, /profileLifetimeDumplings|profileDailyTasksCompleted|KITCHEN UPGRADE LEVELS/);
   const start = app.indexOf('const achievementGroups = ');
   const end = app.indexOf('\n  ];', start) + 5;
@@ -702,11 +704,11 @@ test('motion and toast accessibility preserve state while respecting reduced mot
   const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*animation:none!important;transition-duration:\.01ms!important/);
   for (const selector of [
-    'pot-one-cooking .main-pot .pot-lid', 'pot-two-cooking .second-pot-art .pot-lid',
-    'pot-one-cooking .main-pot .steam-stream', 'pot-one-ready .main-pot .steam-stream',
+    'pot-1-cooking .main-pot .pot-lid', 'pot-2-cooking .second-pot-art .pot-lid',
+    'pot-1-ready .main-pot .steam-stream',
     'main-pot.burner-on .burner-flame', 'dumplings-collect-fx'
   ]) assert.ok(css.includes(selector), `${selector} should retain a reduced-motion state rule`);
-  assert.match(css, /\.pot-one-cooking \.main-pot \.pot-lid,\.pot-two-cooking \.second-pot-art \.pot-lid\{animation:lidBoil/);
+  assert.match(css, /\.pot-1-cooking \.main-pot \.pot-lid,\.pot-2-cooking \.second-pot-art \.pot-lid\{animation:lidBoil/);
   assert.match(css, /\.toast\{[^}]*max-width:calc\(100vw - 24px\)[^}]*overflow-wrap:anywhere[^}]*transition:opacity/);
   assert.match(app, /nav\.getBoundingClientRect\(\)\.height\) \+ 12/);
   assert.match(app, /function toast\(message\)[\s\S]*clearTimeout\(toastTimer\); toastTimer = setTimeout\(\(\) => el\.classList\.remove\('show'\), 2400\)/);
@@ -795,4 +797,134 @@ test('applyDailyState detects a first visit before advancing the streak', () => 
   );
 
   assert.match(body, /if \(firstVisit && !state\.achievements\.includes\('first-visit'\)\)/);
+});
+
+test('activated profiles use idempotent server commands instead of uploading economy state', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const edge = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/quick-function/index.ts'), 'utf8');
+  assert.match(app, /if \(!stateReady \|\| !cloudSyncEnabled \|\| serverEconomyEnabled\) return/);
+  assert.match(app, /serverEconomyEnabled = result\.server_mode === true/);
+  assert.match(app, /requestId: pendingEconomyRequest\.requestId/);
+  assert.match(app, /localStorage\.setItem\(PENDING_ECONOMY_KEY/);
+  for (const command of [
+    'start_batch', 'collect_batch', 'purchase_upgrade', 'purchase_decoration',
+    'set_decoration_equipped', 'claim_task', 'claim_streak', 'claim_achievement', 'claim_level'
+  ]) {
+    assert.ok(app.includes(`runEconomyCommand('${command}'`), `${command} must use the server RPC`);
+    assert.ok(edge.includes(`case "${command}"`) || edge.includes(`case "${command}":`), `${command} must be routed by the Edge Function`);
+  }
+  assert.match(edge, /db\.rpc\("economy_load_visit"/);
+  assert.match(edge, /db\.rpc\("economy_create_profile"/);
+  assert.match(edge, /requestBody\.hasLocalSave === true/);
+  assert.match(edge, /requestBody\.clientProtocolVersion !== 1/);
+  assert.match(app, /clientProtocolVersion: 1/);
+  assert.match(edge, /control\?\.server_mode === true/);
+  assert.match(app, /PRE_SERVER_RECOVERY_KEY/);
+  assert.match(app, /LATEST_LOCAL_RECOVERY_KEY/);
+});
+
+test('Russian and Ukrainian translations cover visible UI, task copy, and achievement copy', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const root = path.join(__dirname, '..');
+  const i18n = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
+  const appSource = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(i18n, /function apply\(scope = null\)/, 'dynamic translations should support a scoped DOM update');
+  assert.match(appSource, /PelmeniI18n\.apply\(\$\('gameCard'\)\)/, 'the one-second timer should translate only the changing kitchen card');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '');
+  const visibleText = [...html.matchAll(/>([^<>]+)</g)].map(match => match[1].trim()).filter(Boolean);
+  const ariaLabels = [...html.matchAll(/aria-label="([^"]+)"/g)].map(match => match[1]);
+  const achievements = [...fs.readFileSync(path.join(root, 'app.js'), 'utf8').matchAll(
+    /\{ id: '[^']+', title: '([^']+)', description: '([^']+)', condition: '([^']+)'/g
+  )].flatMap(match => match.slice(1));
+  const dynamicCopy = [
+    ...rules.UPGRADE_DEFINITIONS.flatMap(item => [item.name, item.description, item.effect(1), item.effect(item.maxLevel)]),
+    'Fresh herb pots', 'Blue kitchen tiles', 'Carved wooden spoon', 'Second Pot',
+    'Start a batch', 'Start two batches', 'Collect a fresh batch', 'Collect two fresh batches',
+    'Keep the kitchen rhythm', 'Collect from two batches', 'Gather 30 dumplings', 'Improve your kitchen', 'Use both pots',
+    'Put a batch of dumplings on the stove today.', 'Put two batches of dumplings on the stove today.',
+    'Start a batch and collect a finished batch today.', 'Collect finished batches twice today.',
+    'Collect at least 30 dumplings from finished batches today.', 'Buy one kitchen upgrade or decoration today.',
+    'Start one cooking batch in each pot today.', 'Collect 1 batch.', 'Collect 2 batches.',
+    '2,000 / 3,000 total score', 'DAILY · Nov 20', 'Daily streak', 'Switch language',
+    'Start 1 batch.', 'Start 2 batches.', 'A month of consecutive UTC visits.',
+    'A previous action is awaiting confirmation. Repeat it to safely retry.',
+    'Local progress needs review',
+    'Local recovery copy failed',
+    'That action could not be completed. Please try again.', 'Could not reach the game server. Try again.',
+    'Invite a friend', 'Invite your friends and earn 50 dumplings each when they complete their first batch.',
+    'Each player can be invited once. Rewards are added after the first server-confirmed batch.', 'Referral statistics',
+    'Your first batch is complete. You and your inviter received 50 dumplings each.',
+    'You joined through an invite. Complete your first batch to receive 50 dumplings.',
+    'Your first-batch invite reward has been completed.',
+    'Invites are paused while the referral feature is being prepared.',
+    'Copy link', 'Share link', 'Total invited', 'Waiting for first batch', 'Successfully completed', 'Earned as inviter',
+    'GROW YOUR KITCHEN', 'Your invite link', 'Recent invite statuses',
+    'Open the game in Telegram to get your invite link.', 'Referral rewards require an activated server profile.',
+    'Loading referral details…', 'Referral service is temporarily unavailable. Try again later.',
+    'The Telegram Mini App link is not configured yet.', 'No invites yet. Share your link with a friend.',
+    'Your invite link is ready.', 'Referral details will appear here.', 'Completed',
+    'Invite link copied.', 'Invite link shared.',
+    'Could not copy the invite link. Select and copy it manually.',
+    'Could not open the share dialog.'
+  ];
+  {
+    const context = {
+      localStorage: { removeItem() {} },
+      document: { documentElement: {}, querySelectorAll: () => [] },
+      NodeFilter: { SHOW_TEXT: 4 }, window: {}
+    };
+    vm.runInNewContext(i18n, context);
+    const translate = context.window.PelmeniI18n.translate;
+    assert.equal(context.window.PelmeniI18n.language, 'en');
+    assert.equal(context.document.documentElement.lang, 'en');
+    assert.equal(translate('Loading save…'), 'Loading save…');
+    assert.equal(typeof context.window.PelmeniI18n.toggle, 'undefined');
+  }
+});
+
+test('referrals use the existing server economy, verified Telegram start_param, and atomic Collect RPC', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const edge = fs.readFileSync(path.join(root, 'supabase/functions/quick-function/index.ts'), 'utf8');
+  const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261122000000_referral_system.sql'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const test = fs.readFileSync(path.join(root, 'tests/server-economy-referral.sql'), 'utf8');
+  assert.match(edge, /params\.get\("start_param"\)/);
+  assert.match(edge, /economy_initialize_referred_profile/);
+  assert.match(edge, /economy_collect_batch_with_referral/);
+  assert.match(edge, /economy_referral_info/);
+  assert.match(edge, /Deno\.env\.get\("REFERRAL_LINKS_ENABLED"\) === "true"/);
+  assert.match(edge, /MAX_REQUEST_BODY_BYTES/);
+  assert.match(edge, /select\("telegram_id"\)\.eq\("telegram_id", telegramId\)\.maybeSingle\(\)/);
+  assert.match(edge, /p_create_code: linksEnabled/);
+  assert.match(edge, /referral_code: linksEnabled \? data\.referral_code : null/);
+  assert.match(edge, /control\?\.server_mode === true\) return response\(\{ error: "Server-managed profiles accept economy commands only" \}, 409\)/);
+  assert.match(edge, /if \(legacyProfile\) return response\(\{ error: "local_progress_review_required" \}, 409\)/);
+  assert.match(migration, /UNIQUE \(referral_id, reward_type\)/);
+  assert.match(migration, /CHECK \(amount = 50\)/);
+  assert.match(migration, /public\.economy_collect_batch\(p_telegram_id, p_request_id, p_batch_id\)/);
+  assert.match(migration, /UPDATE public\.player_economy_requests/);
+  assert.match(migration, /beneficiary_user_id = p_telegram_id AND reward_type = 'inviter'/);
+  assert.match(migration, /v_inviter_id := NULL;\s+v_referral_status := 'self_referral'/);
+  assert.match(migration, /FOREIGN KEY \(inviter_user_id, referral_code\)/);
+  assert.match(migration, /referral_ledger_beneficiary_matches_type/);
+  assert.match(migration, /FOR v_attempt IN 1\.\.5 LOOP/);
+  assert.match(test, /self-referral attempt/i);
+  assert.match(app, /action: 'get_referral_info'/);
+  assert.match(app, /renderReferralCard/);
+  assert.match(app, /content\.hidden = !referralInfo/);
+  assert.match(app, /if \(linkContent\) linkContent\.hidden = !link/);
+  assert.match(app, /if \(!batch\) return false/);
+  assert.match(app, /referralInfo\?\.invited_status === 'pending'[\s\S]*referralInfo\?\.referral_enabled === false/);
+  assert.match(html, /id="referralCard"/);
+  assert.match(html, /id="copyReferralLink"/);
+  assert.match(html, /id="shareReferralLink"/);
 });

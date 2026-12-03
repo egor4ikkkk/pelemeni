@@ -1,0 +1,15 @@
+# Local Supabase CLI project configuration. This does not link or configure a
+# hosted project; the project ref is supplied explicitly per CLI command.
+project_id = "pelmeni-clicker"
+
+[db]
+major_version = 17
+
+# The Mini App sends a publishable key in `apikey`, not a Supabase user JWT.
+# The function validates that key with withSupabase and independently verifies
+# Telegram initData before using the trusted database client.
+[functions.quick-function]
+verify_jwt = false
+
+[functions.sync-game]
+verify_jwt = false
