@@ -395,7 +395,7 @@ body[data-theme="light"] .arcade-back-button{background:#fff;color:#28465b;borde
 @media(max-width:380px){.arcade-page-heading h1{font-size:24px}.arcade-game-card{padding:10px}.arcade-game-card .arcade-playfield{min-height:220px;height:48svh}.arcade-back-button{margin-bottom:13px}}
 
 /* Immersive full-viewport arcade and tap-first controls. */
-.arcade-screen.active{position:fixed;inset:0;z-index:20;display:flex;width:100vw;height:100vh;height:100dvh;min-height:0;flex-direction:column;gap:0;overflow:hidden;padding:calc(env(safe-area-inset-top) + 8px) 13px calc(env(safe-area-inset-bottom) + 8px);background:radial-gradient(ellipse at 50% 0,#16476a,#07182c 70%);box-sizing:border-box}
+.arcade-screen.active{position:fixed;inset:0;z-index:20;display:flex;width:100vw;height:100vh;height:100dvh;min-height:0;flex-direction:column;gap:0;overflow:hidden;overscroll-behavior:none;touch-action:none;padding:calc(env(safe-area-inset-top) + 8px) 13px calc(env(safe-area-inset-bottom) + 8px);background:radial-gradient(ellipse at 50% 0,#16476a,#07182c 70%);box-sizing:border-box}
 .arcade-screen .arcade-back-button{flex:none;align-self:flex-start;margin:0 0 8px;padding:6px 9px;border-radius:9px;font-size:9px}
 .arcade-screen .arcade-page-heading{flex:none;min-height:52px;margin:0 1px 9px;gap:8px}.arcade-screen .arcade-page-heading h1{font-size:23px;margin:3px 0}.arcade-screen .arcade-page-heading p{font-size:9px}.arcade-screen .ticket-wallet{min-width:60px;padding:5px 7px}
 .arcade-screen .arcade-game-card{display:flex;flex:1 1 auto;min-height:0;flex-direction:column;margin:0;padding:9px;border-radius:16px}.arcade-screen .arcade-hud{flex:none;margin:0 2px 6px;font-size:10px}.arcade-screen .arcade-game-card .arcade-playfield{position:relative;flex:1 1 auto;width:100%;height:auto;min-height:0;border-radius:12px;background:radial-gradient(ellipse at 50% 95%,#1b5874,#102b45 64%,#091c30);cursor:crosshair;touch-action:none}.arcade-screen .arcade-playfield:before{display:none}.arcade-screen .arcade-playfield canvas{position:absolute;inset:0;width:100%;height:100%;cursor:inherit;touch-action:none}.arcade-screen .arcade-game-card .arcade-footer{flex:none;min-height:42px;margin:7px 2px 0}.arcade-screen .arcade-game-card .arcade-footer>span{font-size:8px}.arcade-screen .arcade-game-card .arcade-start-button{min-width:104px;padding:10px 13px;font-size:11px}.arcade-screen .arcade-instructions{flex:none;min-height:26px;margin:7px 0 0;gap:3px 9px;font-size:8px}
@@ -1719,4 +1719,8 @@ body {
   .arcade-result-reward {
     font-size: 26px;
   }
+}
+
+.upgrade-card.equipped .upgrade-purchase .upgrade-button {
+  box-shadow: inset 0 1px #8bf0c125, 0 3px 0 #327f6a;
 }
