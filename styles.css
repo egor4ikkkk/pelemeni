@@ -613,6 +613,7 @@ button:not(:disabled):active {
 }
 
 .kitchen-art {
+  width: 100%;
   height: auto;
   min-height: 250px;
   max-height: 320px;
