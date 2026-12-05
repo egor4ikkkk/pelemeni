@@ -10,10 +10,12 @@
   const telegramUserId = Number.isSafeInteger(telegramUser?.id) && telegramUser.id > 0 ? telegramUser.id : null;
   const STORAGE_KEY = telegramUserId ? `${LEGACY_STORAGE_KEY}:telegram:${telegramUserId}` : LEGACY_STORAGE_KEY;
   const PENDING_ECONOMY_KEY = `${STORAGE_KEY}:pending-economy`;
+  const TICKET_STORAGE_KEY = `${STORAGE_KEY}:tickets`;
   const PRE_SERVER_RECOVERY_KEY = `${STORAGE_KEY}:pre-server-recovery`;
   const LATEST_LOCAL_RECOVERY_KEY = `${STORAGE_KEY}:latest-local-recovery`;
   const $ = id => document.getElementById(id);
   const safeInt = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  const dumplingIconMarkup = className => `<svg class="${className}" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 23C6 13 12 7 20 7s14 6 15 16c-3 7-9 10-15 10S8 30 5 23Z"/><path d="M6 22c4 2 7 3 14 3s11-1 14-3"/></svg>`;
   const nowDay = () => new Date().toISOString().slice(0, 10);
   const DAILY_TASK_IDS = ['login', 'cook', 'upgrade', 'collect', 'collect-dumplings', 'collect-two', 'two-pots'];
   const ACHIEVEMENT_IDS = [
@@ -39,6 +41,9 @@
   let stateReady = false;
   let cloudSyncEnabled = false;
   let serverEconomyEnabled = false;
+  let ticketBalance = 0;
+  try { ticketBalance = safeInt(Number(localStorage.getItem(TICKET_STORAGE_KEY))); } catch { /* Optional local ticket cache. */ }
+  let arcade = { running: false, frame: 0, startedAt: 0, lastSpawn: 0, score: 0, frozenUntil: 0, freezeStartedAt: 0, pausedMs: 0, objects: [], lastTime: 0, sessionId: null };
   let economyCommandInFlight = false;
   let pendingEconomyRequest = null;
   let referralInfo = null;
@@ -230,6 +235,7 @@
         render();
         setSyncStatus('Synced', 'ok');
       }
+      if (result.ticket_balance !== undefined) setTicketBalance(result.ticket_balance);
       if (result.ok !== true) {
         toast('That action could not be completed. Please try again.');
         return result;
@@ -303,6 +309,7 @@
       const result = await postToCloud({ action: 'load', initData: telegramInitData, clientProtocolVersion: 1, hasLocalSave: cachedLocalSave !== null });
       if (!Object.prototype.hasOwnProperty.call(result, 'game_state')) throw new Error('Unexpected load response: expected a game_state field.');
       serverEconomyEnabled = result.server_mode === true;
+      if (result.server_mode === true && result.ticket_balance !== undefined) setTicketBalance(result.ticket_balance);
       if (serverEconomyEnabled && cachedLocalSave !== null) {
         try {
           if (localStorage.getItem(PRE_SERVER_RECOVERY_KEY) === null) {
@@ -569,7 +576,11 @@
   function claimStreakReward() {
     if (serverEconomyEnabled) {
       runEconomyCommand('claim_streak').then(result => {
-        if (result?.operation?.status === 'applied') toast(`Streak reward received: +${result.operation.result.dumplings} dumplings.`);
+        if (result?.operation?.status === 'applied') {
+          setTicketBalance(result.ticket_balance ?? ticketBalance + (result.operation.result.tickets || 0));
+          toast(`Streak reward: +${result.operation.result.dumplings} dumplings and ${result.operation.result.tickets || 0} ticket(s).`);
+          renderDailyTasks();
+        }
       });
       return true;
     }
@@ -578,10 +589,12 @@
     if (!claim) return false;
     state.streakRewardClaims = claim.streakRewardClaims;
     state.loginRewardDate = claim.loginRewardDate;
+    const ticketsEarned = 1 + Math.floor(state.streakCurrent / 10);
+    setTicketBalance(ticketBalance + ticketsEarned);
     addDumplings(claim.amount);
     const unlocked = ensureAchievements();
     saveState(); render();
-    toast(`Streak reward received: +${claim.amount} dumplings.`);
+    toast(`Streak reward: +${claim.amount} dumplings and ${ticketsEarned} ticket(s).`);
     scheduleAchievementNotice(unlocked);
     return true;
   }
@@ -589,6 +602,11 @@
     state.balance += amount;
     state.score += amount;
     if (countForLevel) state.lifetimeDumplings += amount;
+  }
+  function setTicketBalance(amount) {
+    ticketBalance = safeInt(amount);
+    try { localStorage.setItem(TICKET_STORAGE_KEY, String(ticketBalance)); } catch { /* The server remains the source of truth. */ }
+    const counter = $('ticketBalance'); if (counter) counter.textContent = ticketBalance.toLocaleString('en-US');
   }
   function markTaskProgress(id, amount = 1) {
     const task = state.dailyTasks[id];
@@ -642,15 +660,16 @@
     const rewardClaimedToday = state.streakRewardClaims.includes(rules.streakClaimKey(today));
     const clockBehind = rules.validUtcDay(state.dailyDate) && nowDay() < state.dailyDate;
     const todayReward = rules.streakRewardAmount(state.streakCurrent);
+    const ticketsToday = 1 + Math.floor(state.streakCurrent / 10);
     const nextReward = rules.streakRewardAmount(state.streakCurrent + 1);
     $('streakCurrentDays').textContent = state.streakCurrent.toLocaleString('en-US');
     $('streakBestDays').textContent = `Best streak: ${state.streakBest} ${state.streakBest === 1 ? 'day' : 'days'}`;
-    $('streakTodayReward').textContent = `+${todayReward}`;
+    $('streakTodayReward').innerHTML = `+${todayReward} ${dumplingIconMarkup('reward-dumpling-icon')} · ${ticketsToday} 🎟`;
     $('streakRewardLabel').textContent = rewardClaimedToday ? 'REWARD RECEIVED' : "TODAY'S REWARD";
     $('streakRewardMessage').textContent = clockBehind
       ? 'Your device date is earlier than the last recorded game day.'
-      : rewardClaimedToday ? `Reward received: +${todayReward} dumplings.`
-      : canClaimToday ? 'Your daily reward is ready.' : 'Today’s visit has not been recorded yet.';
+      : rewardClaimedToday ? `Reward received: +${todayReward} dumplings and ${ticketsToday} ticket${ticketsToday === 1 ? '' : 's'}.`
+      : canClaimToday ? `Claim +${todayReward} dumplings and ${ticketsToday} ticket${ticketsToday === 1 ? '' : 's'}.` : 'Today’s visit has not been recorded yet.';
     $('streakNextReward').textContent = `Next reward: +${nextReward} dumplings`;
     $('streakNextReward').hidden = !rewardClaimedToday || clockBehind;
     $('streakCountdownWrap').hidden = !rewardClaimedToday || clockBehind;
@@ -672,6 +691,162 @@
       return `<article class="task-card ${task.claimed || complete ? 'task-complete' : ''}"><div class="task-icon" aria-hidden="true">${taskIllustration(task)}</div><div class="task-copy"><span class="task-tag">${task.levelTask ? 'LEVEL MILESTONE' : `DAILY · ${utcDateLabel()}`}</span><h2>${task.title}</h2><p>${task.description}</p><div class="task-progress"><span style="width:${progressPercent}%"></span></div><small>${progressLabel}</small></div><div class="task-reward"><b>${task.auto ? 'AUTO' : `+${task.reward}`}</b><small>${task.auto ? 'visit' : 'dumplings'}</small><button class="task-claim" type="button" data-claim-task="${task.id}" ${task.claimed || !complete || task.auto ? 'disabled' : ''}>${label}</button></div></article>`;
     }).join('');
     $('taskDot').hidden = !tasks.some(task => task.progress >= task.goal && !task.claimed && !task.auto);
+    setTicketBalance(ticketBalance);
+  }
+  function drawArcade(now) {
+    const canvas = $('arcadeCanvas');
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) { canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr); }
+    const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const w = rect.width, h = rect.height;
+    ctx.clearRect(0, 0, w, h);
+    if (arcade.frozenUntil && now >= arcade.frozenUntil) {
+      arcade.pausedMs += arcade.frozenUntil - arcade.freezeStartedAt;
+      arcade.frozenUntil = 0;
+      arcade.freezeStartedAt = 0;
+    }
+    const frozen = arcade.frozenUntil > now;
+    const activeFreezeMs = frozen ? now - arcade.freezeStartedAt : 0;
+    const remaining = Math.max(0, 30_000 - (now - arcade.startedAt - arcade.pausedMs - activeFreezeMs));
+    $('arcadeTimer').textContent = `00:${String(Math.ceil(remaining / 1000)).padStart(2, '0')}`;
+    $('arcadeScore').textContent = `${arcade.score} dumpling${arcade.score === 1 ? '' : 's'}`;
+    $('arcadeFreezeOverlay').hidden = !frozen;
+    $('arcadeFrost').hidden = !frozen;
+    for (const item of arcade.objects) {
+      ctx.save(); ctx.translate(item.x, item.y); ctx.rotate(item.spin);
+      if (item.type === 'dumpling') {
+        ctx.scale(.8, .8);
+        ctx.fillStyle = '#f6d69d'; ctx.strokeStyle = '#d5a469'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(5, 23); ctx.bezierCurveTo(6, 13, 12, 7, 20, 7); ctx.bezierCurveTo(28, 7, 34, 13, 35, 23); ctx.bezierCurveTo(32, 30, 26, 33, 20, 33); ctx.bezierCurveTo(14, 33, 8, 30, 5, 23); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#fff0d3'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(6, 22); ctx.bezierCurveTo(10, 24, 13, 25, 20, 25); ctx.bezierCurveTo(27, 25, 31, 24, 34, 22); ctx.stroke();
+      } else if (item.type === 'bomb') {
+        // Keep the body geometrically circular; the fuse remains separate from its silhouette.
+        const bomb = ctx.createRadialGradient(-6, -8, 1, 2, 2, 17);
+        bomb.addColorStop(0, '#71849a'); bomb.addColorStop(.22, '#455b73'); bomb.addColorStop(.67, '#23384f'); bomb.addColorStop(1, '#101f31');
+        ctx.shadowColor = '#020912aa'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+        ctx.fillStyle = bomb; ctx.strokeStyle = '#b3c5d3'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 12.5, 0, Math.PI * 2); ctx.clip();
+        ctx.strokeStyle = '#687e93'; ctx.globalAlpha = .65; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-14, 8); ctx.lineTo(13, -9); ctx.stroke(); ctx.restore();
+        ctx.globalAlpha = 1; ctx.fillStyle = '#dce8f0'; ctx.beginPath(); ctx.ellipse(-5, -7, 3.4, 1.7, -.55, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#bccbd6'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(4, -13); ctx.quadraticCurveTo(5, -19, 10, -19); ctx.stroke();
+        ctx.strokeStyle = '#f6bd63'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(9, -19); ctx.lineTo(13, -23); ctx.stroke();
+        ctx.fillStyle = '#ffb44c'; ctx.beginPath(); ctx.moveTo(13, -23); ctx.quadraticCurveTo(19, -23, 16, -18); ctx.quadraticCurveTo(13, -16, 12, -19); ctx.closePath(); ctx.fill();
+      } else {
+        // A clean six-point snowflake, in the same blue-cyan palette as the freeze effect.
+        ctx.shadowColor = '#69d9ff'; ctx.shadowBlur = 10;
+        ctx.strokeStyle = '#d9f8ff'; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (let arm = 0; arm < 6; arm++) {
+          ctx.save(); ctx.rotate(arm * Math.PI / 3);
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -15);
+          ctx.moveTo(0, -8); ctx.lineTo(-4.2, -12.2);
+          ctx.moveTo(0, -8); ctx.lineTo(4.2, -12.2);
+          ctx.stroke(); ctx.restore();
+        }
+        ctx.shadowBlur = 0;
+        const snowCenter = ctx.createRadialGradient(-2, -3, 1, 0, 0, 6);
+        snowCenter.addColorStop(0, '#ffffff'); snowCenter.addColorStop(.55, '#a9efff'); snowCenter.addColorStop(1, '#47aee8');
+        ctx.fillStyle = snowCenter; ctx.strokeStyle = '#3288c2'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (arcade.running) {
+      const dt = frozen ? 0 : Math.min(.04, (now - (arcade.lastTime || now)) / 1000);
+      if (!frozen && now - arcade.lastSpawn > 460) { arcade.lastSpawn = now; const roll = Math.random(); arcade.objects.push({ x: Math.random() * (w - 30) + 15, y: -18, type: roll < .86 ? 'dumpling' : roll < .95 ? 'bomb' : 'ice', speed: 90 + Math.random() * 85, spin: Math.random() * 6, drift: (Math.random() - .5) * 28 }); }
+      arcade.lastTime = now;
+      if (!frozen) arcade.objects = arcade.objects.filter(item => {
+        item.y += item.speed * dt; item.x += item.drift * dt; item.spin += dt * .7;
+        return item.y < h + 24;
+      });
+      if (remaining <= 0) { finishArcade(); return; }
+      arcade.frame = requestAnimationFrame(drawArcade);
+    }
+  }
+  async function finishArcade() {
+    arcade.running = false; cancelAnimationFrame(arcade.frame); $('arcadeFreezeOverlay').hidden = true;
+    $('arcadeMessage').textContent = 'Nice catching, chef!';
+    $('arcadeSubmessage').textContent = `You caught ${arcade.score} dumpling${arcade.score === 1 ? '' : 's'}.`;
+    $('arcadeOverlay').hidden = false; $('arcadeStartButton').disabled = true; $('arcadeStartButton').textContent = 'Saving…';
+    try {
+      if (serverEconomyEnabled && arcade.sessionId) {
+        const result = await postToCloud({ action: 'finish_arcade', initData: telegramInitData, sessionId: arcade.sessionId, score: arcade.score });
+        if (result.ok !== true || !result.state) throw new Error(result.error || 'Arcade reward unavailable');
+        state = normalizeState(result.state); saveLocalState(); render();
+      } else {
+        addDumplings(arcade.score); saveState(); render();
+      }
+      $('arcadeSubmessage').textContent = `You caught ${arcade.score} dumpling${arcade.score === 1 ? '' : 's'} — added to your kitchen.`;
+      $('arcadeStatus').textContent = `+${arcade.score} dumplings · free test game`;
+    } catch (error) {
+      $('arcadeMessage').textContent = 'Reward could not be saved';
+      $('arcadeSubmessage').textContent = 'Your game is ready to try again.';
+      $('arcadeStatus').textContent = error.message;
+    }
+    $('arcadeStartButton').disabled = false; $('arcadeStartButton').textContent = 'Play again';
+  }
+  async function startArcade() {
+    if (arcade.running) return;
+    $('arcadeStartButton').disabled = true; $('arcadeStatus').textContent = 'Starting a free game…';
+    let sessionId = null;
+    if (serverEconomyEnabled) {
+      try {
+        const result = await postToCloud({ action: 'start_arcade', initData: telegramInitData });
+        if (result.ok !== true || typeof result.session_id !== 'string') throw new Error(result.error || 'Arcade unavailable');
+        sessionId = result.session_id;
+      } catch (error) {
+        $('arcadeStartButton').disabled = false; $('arcadeStatus').textContent = error.message; return;
+      }
+    }
+    arcade = { running: true, frame: 0, startedAt: performance.now(), lastSpawn: 0, score: 0, frozenUntil: 0, freezeStartedAt: 0, pausedMs: 0, objects: [], lastTime: 0, sessionId };
+    $('arcadeOverlay').hidden = true; $('arcadeStartButton').disabled = true; $('arcadeStartButton').textContent = 'Playing…';
+    $('arcadeStatus').textContent = 'Tap dumplings · bombs halve your score · ice stops time';
+    arcade.frame = requestAnimationFrame(drawArcade);
+  }
+  function tapArcadeItem(event) {
+    if (!arcade.running) return;
+    const rect = $('arcadeCanvas').getBoundingClientRect();
+    const x = event.clientX - rect.left, y = event.clientY - rect.top;
+    let hitIndex = -1, bombIndex = -1, hitDistance = Infinity, bombDistance = Infinity;
+    arcade.objects.forEach((item, index) => {
+      const distance = Math.hypot(item.x - x, item.y - y);
+      const hitRadius = item.type === 'bomb' ? 38 : item.type === 'dumpling' ? 28 : 25;
+      if (item.type === 'bomb' && distance < hitRadius && distance < bombDistance) { bombIndex = index; bombDistance = distance; }
+      if (distance < hitRadius && distance < hitDistance) { hitIndex = index; hitDistance = distance; }
+    });
+    // Let the larger bomb hit area overlap a nearby dumpling's touch area.
+    if (bombIndex >= 0 && hitIndex >= 0 && arcade.objects[hitIndex].type === 'dumpling' && bombDistance <= hitDistance + 10) hitIndex = bombIndex;
+    if (hitIndex < 0) return;
+    const [item] = arcade.objects.splice(hitIndex, 1);
+    if (item.type === 'dumpling') arcade.score++;
+    else if (item.type === 'bomb') {
+      arcade.score = Math.floor(arcade.score / 2);
+      $('arcadeStatus').textContent = '💥 Bomb! Half of your collected dumplings were lost.';
+      const screen = $('screen-arcade');
+      screen.classList.remove('screen-shake');
+      requestAnimationFrame(() => screen.classList.add('screen-shake'));
+      setTimeout(() => screen.classList.remove('screen-shake'), 480);
+    } else if (arcade.frozenUntil <= performance.now()) {
+      arcade.freezeStartedAt = performance.now();
+      arcade.frozenUntil = arcade.freezeStartedAt + 2500;
+      $('arcadeStatus').textContent = '❄️ Time frozen! Tap the stopped dumplings.';
+    }
+    $('arcadeScore').textContent = `${arcade.score} dumpling${arcade.score === 1 ? '' : 's'}`;
+  }
+  function showArcadeScreen() {
+    document.querySelectorAll('.screen').forEach(screen => screen.classList.toggle('active', screen.dataset.screen === 'arcade'));
+    document.body.classList.add('arcade-open');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (!arcade.running) drawArcade(performance.now());
+  }
+  function returnToTasks() {
+    document.querySelectorAll('.screen').forEach(screen => screen.classList.toggle('active', screen.dataset.screen === 'tasks'));
+    document.body.classList.remove('arcade-open');
+    window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   function taskIllustration(task) {
     const art = task.levelTask || task.id.startsWith('level-')
@@ -1027,10 +1202,17 @@
     if (button) claimAchievement(button.dataset.claimAchievement);
   });
   $('claimStreakButton').addEventListener('click', claimStreakReward);
+  $('arcadeOpenButton').addEventListener('click', showArcadeScreen);
+  $('arcadeBackButton').addEventListener('click', returnToTasks);
+  $('arcadeStartButton').addEventListener('click', startArcade);
+  const arcadeCanvas = $('arcadeCanvas');
+  arcadeCanvas.addEventListener('pointerdown', tapArcadeItem);
+  window.addEventListener('resize', () => { if (!arcade.running) drawArcade(performance.now()); });
   $('copyReferralLink').addEventListener('click', copyReferralLink);
   $('shareReferralLink').addEventListener('click', shareReferralLink);
   document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => {
     const tab = button.dataset.tab;
+    document.body.classList.remove('arcade-open');
     document.querySelectorAll('.nav-item').forEach(item => {
       const selected = item === button;
       item.classList.toggle('selected', selected);

@@ -158,7 +158,7 @@ export default {
           case "claim_task":
             if (typeof requestBody.taskId !== "string" || requestBody.taskId.length > 64) return response({ error: "Invalid taskId" }, 400);
             rpcName = "economy_claim_task"; rpcArgs.p_task_id = requestBody.taskId; break;
-          case "claim_streak": rpcName = "economy_claim_streak"; break;
+          case "claim_streak": rpcName = "economy_claim_streak_with_tickets"; break;
           case "claim_achievement":
             if (typeof requestBody.achievementId !== "string" || requestBody.achievementId.length > 64) return response({ error: "Invalid achievementId" }, 400);
             rpcName = "economy_claim_achievement"; rpcArgs.p_achievement_id = requestBody.achievementId; break;
@@ -184,6 +184,21 @@ export default {
         return response({ ...data, referral_code: linksEnabled ? data.referral_code : null,
           referral_enabled: linksEnabled,
           invite_url: linksEnabled && typeof data.referral_code === "string" ? inviteUrl(data.referral_code) : null });
+      }
+
+      if (requestBody.action === "start_arcade") {
+        const { data, error } = await db.rpc("economy_start_arcade", { p_telegram_id: telegramId });
+        if (error) { console.error("Arcade start failed:", error.code); return response({ error: "Arcade unavailable" }, 503); }
+        return response(data ?? { ok: false, error: "Arcade unavailable" }, data?.ok ? 200 : 409);
+      }
+
+      if (requestBody.action === "finish_arcade") {
+        if (typeof requestBody.sessionId !== "string" || !Number.isSafeInteger(requestBody.score)) return response({ error: "Invalid arcade result" }, 400);
+        const { data, error } = await db.rpc("economy_finish_arcade", {
+          p_telegram_id: telegramId, p_session_id: requestBody.sessionId, p_score: requestBody.score,
+        });
+        if (error) { console.error("Arcade finish failed:", error.code); return response({ error: "Arcade reward unavailable" }, 503); }
+        return response(data ?? { ok: false, error: "Arcade reward unavailable" }, data?.ok ? 200 : 409);
       }
 
       if (requestBody.action === "load") {
@@ -213,7 +228,11 @@ export default {
           visit = await db.rpc("economy_load_visit", { p_telegram_id: telegramId });
           if (visit.error) { console.error("Economy load after initialization failed:", visit.error.code); return response({ error: "Database read failed" }, 500); }
         }
-        if (!visit.error && visit.data?.ok === true) return response({ game_state: visit.data.state, server_mode: true, revision: visit.data.revision, referral_status: referralStatus });
+        if (!visit.error && visit.data?.ok === true) {
+          const tickets = await db.rpc("economy_get_ticket_balance", { p_telegram_id: telegramId });
+          if (tickets.error) { console.error("Ticket balance read failed:", tickets.error.code); return response({ error: "Ticket balance unavailable" }, 503); }
+          return response({ game_state: visit.data.state, server_mode: true, revision: visit.data.revision, referral_status: referralStatus, ticket_balance: tickets.data?.balance ?? 0 });
+        }
         if (!visit.error && visit.data?.error !== "profile_not_enabled" && visit.data?.error !== "profile_not_found") return response(visit.data ?? { error: "Database read failed" }, 409);
         const { data, error } = await db.from("player_state").select("game_state").eq("telegram_id", telegramId).maybeSingle();
         if (error) { console.error("Database read failed:", error.code); return response({ error: "Database read failed" }, 500); }
