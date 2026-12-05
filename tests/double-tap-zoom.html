@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pelmeni Clicker touch-action check</title>
+  <style>
+    * { box-sizing: border-box; touch-action: manipulation; }
+    body { margin: 0; padding: 18px; color: #eef6fc; background: #07182c; font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 520px; margin: auto; }
+    section { margin: 12px 0; padding: 14px; border: 1px solid #32627e; border-radius: 12px; background: #102b45; }
+    button { min-height: 44px; padding: 8px 14px; border: 1px solid #58bff2; border-radius: 10px; color: inherit; background: #17415f; font: inherit; }
+    #blank { min-height: 110px; }
+    #canvas-case { position: relative; height: 150px; overflow: hidden; }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: #17608a; }
+    #arcade { position: relative; min-height: 190px; overflow: hidden; background: #0b1e33; }
+    .arcade-target { position: absolute; inset: 0; display: grid; place-items: center; background: #0b1e33; }
+    #log { position: sticky; bottom: 8px; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Double-tap zoom check</h1>
+    <p>Double-tap each area. Page scale should stay at 1. Pinch anywhere to confirm pinch zoom still works.</p>
+    <section><strong>Ordinary text:</strong> tap this sentence twice in the same spot.</section>
+    <section id="blank" aria-label="Blank touch area"></section>
+    <section><button type="button">Button — tap repeatedly</button></section>
+    <section id="canvas-case" aria-label="Absolutely positioned canvas test"><canvas aria-label="Canvas"></canvas></section>
+    <section id="arcade" aria-label="Arcade test area"><div class="arcade-target"><strong>Arcade playfield</strong></div></section>
+    <section id="log" role="status" aria-live="polite">Scale: checking · Pointer taps: 0 · Clicks: 0</section>
+  </main>
+  <script>
+    const log = document.querySelector("#log");
+    let pointerTaps = 0;
+    let clicks = 0;
+    const update = () => {
+      const viewport = window.visualViewport;
+      const scale = viewport ? viewport.scale.toFixed(2) : "unavailable";
+      log.textContent = `Scale: ${scale} · Pointer taps: ${pointerTaps} · Clicks: ${clicks}`;
+    };
+    document.addEventListener("pointerdown", () => { pointerTaps += 1; update(); });
+    document.addEventListener("click", () => { clicks += 1; update(); });
+    window.visualViewport?.addEventListener("resize", update);
+    update();
+  </script>
+</body>
+</html>

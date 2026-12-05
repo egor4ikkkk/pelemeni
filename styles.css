@@ -182,6 +182,9 @@ body[data-theme="light"] .streak-reward-box{border-color:#d5c69e;background:#fff
 @media(prefers-reduced-motion:reduce){.pot-1-ready .main-pot .steam-stream,.pot-2-ready .second-pot-art .steam-stream{animation:none;transform:none;opacity:.62}.streak-emblem{animation:none}.streak-claim-button{transition:none}}
 
 /* Prevent double-tap zoom while keeping pinch zoom and native gestures available. */
+*{
+  touch-action:manipulation;
+}
 html,
 body{
   touch-action:manipulation;
