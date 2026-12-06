@@ -3,6 +3,7 @@
   const MAX_TAP_DURATION_MS = 350;
   const MAX_TAP_MOVEMENT_PX = 12;
   const MAX_DOUBLE_TAP_DISTANCE_PX = 48;
+  const ARCADE_PLAYFIELD_SELECTOR = '#arcadePlayfield';
   // Pointer Events produce their own device-independent click from pointerup.
   // Canceling touchend does not cancel that PointerEvent click, so replay only
   // in legacy Touch Events browsers where cancellation suppresses compat clicks.
@@ -46,6 +47,7 @@
     activeTouch = {
       identifier: touch.identifier,
       target: event.target,
+      arcadePlayfield: event.target.closest?.(ARCADE_PLAYFIELD_SELECTOR) || null,
       x: touch.clientX,
       y: touch.clientY,
       startedAt: performance.now(),
@@ -82,10 +84,19 @@
       return;
     }
 
-    const currentTap = { target: tap.target, x: touch.clientX, y: touch.clientY, endedAt: performance.now() };
+    const currentTap = {
+      target: tap.target,
+      arcadePlayfield: tap.arcadePlayfield,
+      x: touch.clientX,
+      y: touch.clientY,
+      endedAt: performance.now()
+    };
     const elapsed = currentTap.endedAt - (previousTap?.endedAt ?? -Infinity);
     const distance = previousTap ? Math.hypot(currentTap.x - previousTap.x, currentTap.y - previousTap.y) : Infinity;
-    if (previousTap && elapsed <= DOUBLE_TAP_WINDOW_MS && distance <= MAX_DOUBLE_TAP_DISTANCE_PX && event.cancelable) {
+    const sameArcadePlayfield = previousTap?.arcadePlayfield &&
+      previousTap.arcadePlayfield === currentTap.arcadePlayfield;
+    const closeEnough = sameArcadePlayfield || distance <= MAX_DOUBLE_TAP_DISTANCE_PX;
+    if (previousTap && elapsed <= DOUBLE_TAP_WINDOW_MS && closeEnough && event.cancelable) {
       previousTap = null;
       event.preventDefault();
       if (!supportsPointerEvents) replayClick(currentTap.target);

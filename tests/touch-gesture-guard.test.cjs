@@ -117,6 +117,27 @@ test('rapid triple taps cancel and replay only the middle tap', () => {
   assert.equal(third.propagationStopped, false);
 });
 
+test('fast taps on different moving items in the same Arcade field are treated as a double tap', () => {
+  const harness = createHarness({ pointerEvents: true });
+  const playfield = {};
+  const firstItem = { isConnected: true, closest: selector => selector === '#arcadePlayfield' ? playfield : null };
+  const secondItem = { isConnected: true, closest: selector => selector === '#arcadePlayfield' ? playfield : null };
+  tap(harness, firstItem, { x: 40, y: 80 });
+  harness.advance(100);
+  const second = tap(harness, secondItem, { x: 150, y: 210 });
+  assert.equal(second.defaultPrevented, true);
+});
+
+test('fast distant taps outside Arcade keep the normal native behavior', () => {
+  const harness = createHarness({ pointerEvents: true });
+  const first = { isConnected: true, closest: () => null };
+  const second = { isConnected: true, closest: () => null };
+  tap(harness, first, { x: 40, y: 80 });
+  harness.advance(100);
+  const secondTap = tap(harness, second, { x: 150, y: 210 });
+  assert.equal(secondTap.defaultPrevented, false);
+});
+
 test('pinch sequences are ignored by the fallback', () => {
   const harness = createHarness();
   let replayed = 0;
