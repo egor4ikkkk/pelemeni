@@ -18,6 +18,69 @@
   const dumplingIconMarkup = className => `<svg class="${className}" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 23C6 13 12 7 20 7s14 6 15 16c-3 7-9 10-15 10S8 30 5 23Z"/><path d="M6 22c4 2 7 3 14 3s11-1 14-3"/></svg>`;
   const ticketIconMarkup = className => `<svg class="${className}" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 6h18v5a3 3 0 0 0 0 6v5H7v-5a3 3 0 0 0 0-6V6Z"/><path d="M16 9v2m0 3v2m0 3v1"/></svg>`;
   const nowDay = () => new Date().toISOString().slice(0, 10);
+  if (new URLSearchParams(window.location.search).get('touch-debug') === '1') {
+    const panel = document.createElement('pre');
+    panel.id = 'touchDebugOverlay';
+    panel.setAttribute('aria-label', 'Touch diagnostics');
+    Object.assign(panel.style, {
+      position: 'fixed', inset: 'auto 8px max(8px, env(safe-area-inset-bottom)) 8px',
+      zIndex: '2147483647', maxHeight: '42vh', overflow: 'hidden', margin: '0',
+      padding: '8px 10px', border: '1px solid #8bdcff', borderRadius: '8px',
+      background: 'rgba(3, 15, 28, .94)', color: '#eff9ff',
+      font: '11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace',
+      whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', pointerEvents: 'none'
+    });
+    document.body.append(panel);
+
+    let lastTouchReport = 'Touch debug enabled. Tap any app element.';
+    const initialScale = Number(window.visualViewport?.scale) || 1;
+    let lastScale = initialScale;
+    let maxScale = initialScale;
+    let maxScaleAt = new Date().toISOString();
+    let scaleChangedAt = 'no change observed';
+    const currentScale = () => window.visualViewport?.scale?.toFixed(3) ?? 'unavailable';
+    const recordScale = () => {
+      const scale = Number(window.visualViewport?.scale);
+      if (!Number.isFinite(scale)) return;
+      const now = new Date().toISOString();
+      if (Math.abs(scale - lastScale) > 0.0005) scaleChangedAt = now;
+      if (scale > maxScale) { maxScale = scale; maxScaleAt = now; }
+      lastScale = scale;
+    };
+    const renderTouchReport = () => {
+      recordScale();
+      panel.textContent = `TOUCH DEBUG · scale now:${currentScale()} · max:${maxScale.toFixed(3)} @ ${maxScaleAt} · last change:${scaleChangedAt}\n${lastTouchReport}`;
+    };
+    const describeElement = element => {
+      const style = window.getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      const classes = typeof element.getAttribute === 'function' ? element.getAttribute('class') || '' : '';
+      const id = element.id ? `#${element.id}` : '';
+      const classNames = classes.trim() ? `.${classes.trim().split(/\s+/).join('.')}` : '';
+      const htmlElement = element.namespaceURI === 'http://www.w3.org/1999/xhtml';
+      const replaced = htmlElement && /^(audio|canvas|embed|iframe|img|input|object|select|textarea|video)$/.test(element.localName);
+      const inlineExcluded = htmlElement && style.display === 'inline' && !replaced;
+      const applicable = inlineExcluded ? 'no: non-replaced inline' : 'eligible by element category';
+      return `${element.localName || element.nodeName}${id}${classNames} | display:${style.display} | touch-action:${style.touchAction} | box:${rect.width.toFixed(1)}×${rect.height.toFixed(1)} CSS px | applies:${applicable}`;
+    };
+    document.addEventListener('pointerdown', event => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) {
+        lastTouchReport = `target: ${event.target?.nodeName || 'unknown'} | pointer:${event.pointerType} | point:${event.clientX},${event.clientY}`;
+        renderTouchReport();
+        return;
+      }
+      const chain = [];
+      for (let element = target; element; element = element.parentElement) {
+        chain.push(describeElement(element));
+        if (element === document.documentElement) break;
+      }
+      lastTouchReport = `target: ${describeElement(target)}\npointer:${event.pointerType} id:${event.pointerId} | client:${event.clientX.toFixed(1)},${event.clientY.toFixed(1)}\nancestors (target → html):\n${chain.join('\n')}`;
+      renderTouchReport();
+    }, true);
+    window.visualViewport?.addEventListener('resize', renderTouchReport);
+    renderTouchReport();
+  }
   const DAILY_TASK_IDS = ['login', 'cook', 'upgrade', 'collect', 'collect-dumplings', 'collect-two', 'two-pots'];
   const ACHIEVEMENT_IDS = [
     'first-visit', 'first-start', 'first-batch', 'first-upgrade',

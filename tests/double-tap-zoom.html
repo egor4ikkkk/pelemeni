@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pelmeni Clicker touch-action check</title>
+  <link id="appStylesheet" rel="stylesheet" href="../styles.css?v=double-tap-zoom-1">
   <style>
-    * { box-sizing: border-box; touch-action: manipulation; }
     body { margin: 0; padding: 18px; color: #eef6fc; background: #07182c; font: 16px/1.5 system-ui, sans-serif; }
     main { max-width: 520px; margin: auto; }
     section { margin: 12px 0; padding: 14px; border: 1px solid #32627e; border-radius: 12px; background: #102b45; }
@@ -15,38 +15,85 @@
     canvas { position: absolute; inset: 0; width: 100%; height: 100%; background: #17608a; }
     #arcade { position: relative; min-height: 190px; overflow: hidden; background: #0b1e33; }
     .arcade-target { position: absolute; inset: 0; display: grid; place-items: center; background: #0b1e33; }
-    #log { position: sticky; bottom: 8px; overflow-wrap: anywhere; }
+    .variant-inline-block { display: inline-block; }
+    .variant-block { display: block; }
+    .variant-row { display: grid; gap: 8px; }
+    .variant-row > div { padding: 8px; border: 1px solid #32627e; border-radius: 8px; }
+    .variant-inline-block, .variant-block { color: #ffdf83; }
+    #diagnostic { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, monospace; }
   </style>
 </head>
 <body>
   <main>
     <h1>Double-tap zoom check</h1>
-    <p>Double-tap each area. Page scale should stay at 1. Pinch anywhere to confirm pinch zoom still works.</p>
-    <section data-touch-target="text"><strong>Ordinary text:</strong> tap this sentence twice in the same spot.</section>
+    <p>Double-tap each area. Page scale should stay at 1 and both taps should register. Pinch anywhere to confirm pinch zoom still works.</p>
+    <section data-touch-target="text"><strong>Ordinary text:</strong> tap this sentence twice in the same spot. <a href="#inline-variants">Inline link sample</a>.</section>
+    <section id="inline-variants" data-touch-target="variants">
+      <strong>Same span, three display values:</strong>
+      <div class="variant-row">
+        <div>inline: <span data-probe="inline">Tap this span</span></div>
+        <div>inline-block: <span class="variant-inline-block" data-probe="inline-block">Tap this span</span></div>
+        <div>block: <span class="variant-block" data-probe="block">Tap this span</span></div>
+      </div>
+    </section>
     <section id="blank" data-touch-target="empty" aria-label="Blank touch area"></section>
-    <section data-touch-target="button"><button type="button">Button — tap repeatedly</button></section>
+    <section data-touch-target="button"><button type="button"><span>Button — tap repeatedly</span> <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></section>
     <section id="canvas-case" data-touch-target="canvas" aria-label="Absolutely positioned canvas test"><canvas aria-label="Canvas"></canvas></section>
     <section id="arcade" data-touch-target="arcade" aria-label="Arcade test area"><div class="arcade-target"><strong>Arcade playfield</strong></div></section>
-    <section id="log" role="status" aria-live="polite">Scale: checking</section>
+    <section id="diagnostic" role="status" aria-live="polite">Tap a sample area to inspect it.</section>
   </main>
+  <script src="../touch-gesture-guard.js?v=double-tap-zoom-1"></script>
   <script>
-    const log = document.querySelector("#log");
-    const counts = Object.fromEntries(["text", "empty", "button", "canvas", "arcade"].map(name => [name, { pointer: 0, click: 0 }]));
+    const diagnostic = document.querySelector("#diagnostic");
+    const appStylesheet = document.querySelector("#appStylesheet");
+    const counts = Object.fromEntries(["text", "variants", "empty", "button", "canvas", "arcade"].map(name => [name, { pointer: 0, click: 0 }]));
+    let targetPath = "Tap a sample area to inspect it.";
+    const label = element => {
+      const id = element.id ? `#${element.id}` : "";
+      const classes = [...element.classList].map(name => `.${name}`).join("");
+      return `${element.tagName.toLowerCase()}${id}${classes}`;
+    };
+    const describesTouchAction = element => {
+      const style = getComputedStyle(element);
+      const html = element.namespaceURI === "http://www.w3.org/1999/xhtml";
+      const replaced = html && /^(audio|canvas|embed|iframe|img|input|object|select|textarea|video)$/.test(element.localName);
+      const excludedInline = html && style.display === "inline" && !replaced;
+      const rect = element.getBoundingClientRect();
+      const box = `${rect.width.toFixed(1)}×${rect.height.toFixed(1)} CSS px`;
+      const boxType = excludedInline ? "non-replaced inline (property excluded)"
+        : element.namespaceURI === "http://www.w3.org/2000/svg" ? "SVG graphics element"
+          : style.display.includes("inline") ? "inline-level box" : "block/table/flex/grid box";
+      return `${label(element)} · display:${style.display} · CSS box:${box} · type:${boxType} · touch-action:${style.touchAction}`;
+    };
     const update = () => {
       const viewport = window.visualViewport;
       const scale = viewport ? viewport.scale.toFixed(2) : "unavailable";
       const totals = Object.entries(counts).map(([name, count]) => `${name} ${count.pointer}p/${count.click}c`).join(" · ");
-      log.textContent = `Scale: ${scale} · ${totals}`;
+      const stylesheetState = appStylesheet.sheet ? `${appStylesheet.href} (loaded)` : `${appStylesheet.href} (not loaded)`;
+      diagnostic.textContent = `App stylesheet: ${stylesheetState}\n${targetPath}\nvisualViewport.scale: ${scale}\nEvents: ${totals}`;
     };
     document.addEventListener("pointerdown", event => {
-      const name = event.target.closest("[data-touch-target]")?.dataset.touchTarget;
+      const target = event.target instanceof Element ? event.target : null;
+      const name = target?.closest("[data-touch-target]")?.dataset.touchTarget;
+      if (target) {
+        const path = [];
+        for (let element = target; element; element = element.parentElement) {
+          path.push(describesTouchAction(element));
+          if (element === document.documentElement) break;
+        }
+        targetPath = `Actual target and ancestor chain (touch-action intersects through gesture scroll container):\n${path.join("\n")}`;
+      }
       if (name && counts[name]) { counts[name].pointer += 1; update(); }
-    });
+      else if (target) update();
+    }, true);
     document.addEventListener("click", event => {
-      const name = event.target.closest("[data-touch-target]")?.dataset.touchTarget;
+      const target = event.target instanceof Element ? event.target : null;
+      const name = target?.closest("[data-touch-target]")?.dataset.touchTarget;
       if (name && counts[name]) { counts[name].click += 1; update(); }
     });
     window.visualViewport?.addEventListener("resize", update);
+    appStylesheet.addEventListener("load", update);
+    appStylesheet.addEventListener("error", update);
     update();
   </script>
 </body>
