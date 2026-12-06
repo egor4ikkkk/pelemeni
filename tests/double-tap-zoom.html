@@ -22,24 +22,30 @@
   <main>
     <h1>Double-tap zoom check</h1>
     <p>Double-tap each area. Page scale should stay at 1. Pinch anywhere to confirm pinch zoom still works.</p>
-    <section><strong>Ordinary text:</strong> tap this sentence twice in the same spot.</section>
-    <section id="blank" aria-label="Blank touch area"></section>
-    <section><button type="button">Button — tap repeatedly</button></section>
-    <section id="canvas-case" aria-label="Absolutely positioned canvas test"><canvas aria-label="Canvas"></canvas></section>
-    <section id="arcade" aria-label="Arcade test area"><div class="arcade-target"><strong>Arcade playfield</strong></div></section>
-    <section id="log" role="status" aria-live="polite">Scale: checking · Pointer taps: 0 · Clicks: 0</section>
+    <section data-touch-target="text"><strong>Ordinary text:</strong> tap this sentence twice in the same spot.</section>
+    <section id="blank" data-touch-target="empty" aria-label="Blank touch area"></section>
+    <section data-touch-target="button"><button type="button">Button — tap repeatedly</button></section>
+    <section id="canvas-case" data-touch-target="canvas" aria-label="Absolutely positioned canvas test"><canvas aria-label="Canvas"></canvas></section>
+    <section id="arcade" data-touch-target="arcade" aria-label="Arcade test area"><div class="arcade-target"><strong>Arcade playfield</strong></div></section>
+    <section id="log" role="status" aria-live="polite">Scale: checking</section>
   </main>
   <script>
     const log = document.querySelector("#log");
-    let pointerTaps = 0;
-    let clicks = 0;
+    const counts = Object.fromEntries(["text", "empty", "button", "canvas", "arcade"].map(name => [name, { pointer: 0, click: 0 }]));
     const update = () => {
       const viewport = window.visualViewport;
       const scale = viewport ? viewport.scale.toFixed(2) : "unavailable";
-      log.textContent = `Scale: ${scale} · Pointer taps: ${pointerTaps} · Clicks: ${clicks}`;
+      const totals = Object.entries(counts).map(([name, count]) => `${name} ${count.pointer}p/${count.click}c`).join(" · ");
+      log.textContent = `Scale: ${scale} · ${totals}`;
     };
-    document.addEventListener("pointerdown", () => { pointerTaps += 1; update(); });
-    document.addEventListener("click", () => { clicks += 1; update(); });
+    document.addEventListener("pointerdown", event => {
+      const name = event.target.closest("[data-touch-target]")?.dataset.touchTarget;
+      if (name && counts[name]) { counts[name].pointer += 1; update(); }
+    });
+    document.addEventListener("click", event => {
+      const name = event.target.closest("[data-touch-target]")?.dataset.touchTarget;
+      if (name && counts[name]) { counts[name].click += 1; update(); }
+    });
     window.visualViewport?.addEventListener("resize", update);
     update();
   </script>
