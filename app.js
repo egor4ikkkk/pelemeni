@@ -108,6 +108,12 @@
   let cloudSyncEnabled = false;
   let serverEconomyEnabled = false;
   let ticketBalance = 0;
+  let batchProgress = 0;
+  let taskBonusDay = null;
+  try {
+    batchProgress = safeInt(Number(localStorage.getItem(TICKET_STORAGE_KEY + ':progress')));
+    taskBonusDay = localStorage.getItem(TICKET_STORAGE_KEY + ':tasks');
+  } catch {}
   try { ticketBalance = safeInt(Number(localStorage.getItem(TICKET_STORAGE_KEY))); } catch { /* Optional local ticket cache. */ }
   let arcade = { running: false, frame: 0, startedAt: 0, lastSpawn: 0, score: 0, frozenUntil: 0, freezeStartedAt: 0, pausedMs: 0, objects: [], effects: [], lastTime: 0, sessionId: null };
   let arcadeCanvasWidth = 0;
@@ -809,9 +815,9 @@
     const todayReward = rules.streakRewardAmount(state.streakCurrent);
     const { daily: ticketsToday, nextDay, nextDaily, progress } = rules.ticketProgress(state.streakCurrent);
     $('ticketToday').textContent = `+${ticketsToday} ${ticketsToday === 1 ? 'ticket' : 'tickets'} · ${rewardClaimedToday ? 'Collected' : canClaimToday ? 'Claim in Daily' : 'Daily reward'}`;
-    $('ticketMilestone').textContent = `Day ${nextDay} · ${nextDaily} tickets per day`;
+    $('ticketMilestone').textContent = nextDay === null ? 'Maximum · 5 tickets per day' : `Day ${nextDay} · ${nextDaily} tickets per day`;
     $('ticketProgress').value = progress;
-    $('ticketChance').textContent = `${rules.BATCH_TICKET_CHANCE * 100}% chance of 1 extra ticket per batch collected.`;
+    $('ticketChance').textContent = `${rules.BATCH_TICKET_CHANCE * 100}% base chance of 1 extra ticket per batch collected.`;
     const nextReward = rules.streakRewardAmount(state.streakCurrent + 1);
     const streakDay = Math.max(1, state.streakCurrent);
     const weekStart = streakDay - (streakDay - 1) % 7;
@@ -851,12 +857,37 @@
     $('dailyMeter').value = finished;
     const priority = task => task.claimed ? 2 : task.progress >= task.goal ? 0 : 1;
     tasks.sort((first, second) => priority(first) - priority(second));
-    const nextLevel = Array.from({ length: 9 }, (_, index) => index + 2).find(level => !state.levelClaims.includes(level));
-    if (nextLevel) {
-      const threshold = rules.LEVEL_THRESHOLDS[nextLevel - 1];
-      tasks.push({ id:`level-${nextLevel}`, title:`Reach level ${nextLevel}`, description:`Reach ${threshold.toLocaleString('en-US')} total score to reach level ${nextLevel}.`, reward:rules.levelReward(nextLevel), progress:Math.min(state.score, threshold), claimed:false, goal:threshold, levelTask:true });
-    }
-    $('taskList').innerHTML = tasks.map(task => {
+    const current = rules.playerLevel(state.score);
+    const general = generalTaskSet(current);
+    const pending = rules.LEVEL_THRESHOLDS.findIndex((goal, index) => index > 0 && index < current && !state.levelClaims.includes(index + 1)) + 1;
+    $('generalSummary').textContent = current === rules.LEVEL_THRESHOLDS.length ? 'Maximum level reached' : `Level ${current}`;
+    $('generalMeter').max = rules.LEVEL_THRESHOLDS.length;
+    $('generalMeter').value = current;
+    const claim = $('claimLevelReward');
+    claim.hidden = !pending;
+    if (pending) {
+      claim.dataset.claimTask = `level-${pending}`;
+      claim.textContent = `Claim level reward · +${rules.levelReward(pending)} dumplings`;
+    } else delete claim.dataset.claimTask;
+    renderTaskList('taskList', tasks);
+    renderTaskList('generalTaskList', general);
+    const dailyReady = canClaimToday || available.length > 0;
+    document.querySelector('[aria-controls="daily"]').classList.toggle('has-reward', dailyReady);
+    document.querySelector('[aria-controls="general"]').classList.toggle('has-reward', Boolean(pending));
+    $('taskDot').hidden = !dailyReady && !pending;
+    setTicketBalance(ticketBalance);
+  }
+
+  function generalTaskSet(current) {
+    const goal = rules.LEVEL_THRESHOLDS[current];
+    if (goal === undefined) return [];
+    const level = current + 1;
+    return [{ id:`level-${level}`, title:`Reach level ${level}`, description:`Earn ${goal.toLocaleString('en-US')} total score.`,
+      reward:rules.levelReward(level), progress:state.score, claimed:false, goal, levelTask:true }];
+  }
+
+  function renderTaskList(listId, tasks) {
+    $(listId).innerHTML = tasks.map(task => {
       const complete = task.progress >= task.goal;
       const label = task.claimed ? task.auto ? 'Added today' : 'Collected' : complete ? 'Collect reward' : 'In progress';
       const practice = task.id === 'upgrade' && !complete;
@@ -866,8 +897,6 @@
       const progressLabel = practice ? `${shownProgress} / 2 batches` : task.levelTask ? `${task.progress.toLocaleString('en-US')} / ${task.goal.toLocaleString('en-US')} total score` : complete ? task.claimed ? 'Reward collected' : 'Complete · reward ready' : `${task.progress.toLocaleString('en-US')} / ${task.goal.toLocaleString('en-US')}`;
       return `<article class="task-card ${task.claimed || complete ? 'task-complete' : ''}"><div class="task-icon" aria-hidden="true">${taskIllustration(task)}</div><div class="task-copy"><span class="task-tag">${task.levelTask ? 'LEVEL MILESTONE' : 'DAILY'}</span><h2>${task.title}</h2><p>${task.description}</p><div class="task-progress" role="progressbar" aria-label="${task.title}" aria-valuemin="0" aria-valuemax="${shownGoal}" aria-valuenow="${shownProgress}"><span style="width:${progressPercent}%"></span></div><small>${progressLabel}</small></div><div class="task-reward"><b>${task.auto ? 'AUTO' : `+${task.reward}`}</b><small>${task.auto ? 'visit' : 'dumplings'}</small><button class="task-claim" type="button" data-claim-task="${task.id}" ${task.claimed || !complete || task.auto ? 'disabled' : ''}>${label}</button></div></article>`;
     }).join('');
-    $('taskDot').hidden = !canClaimToday && !tasks.some(task => task.progress >= task.goal && !task.claimed && !task.auto);
-    setTicketBalance(ticketBalance);
   }
   function drawArcadeBomb(ctx) {
     ctx.lineCap = 'round';
@@ -1432,7 +1461,9 @@
     playDumplingCollection(batch.pot);
     const bonus = rules.decorationBonus(state.equipped);
     const reward = rules.batchDumplingReward(10 + Math.floor(Math.random() * 6), state.upgradeLevels, bonus);
-    const ticketReward = Math.random() < rules.BATCH_TICKET_CHANCE;
+    const ticketReward = rules.batchTicketReward(batchProgress, Math.random());
+    batchProgress = ticketReward ? 0 : batchProgress + 1;
+    try { localStorage.setItem(TICKET_STORAGE_KEY + ':progress', String(batchProgress)); } catch {}
     addDumplings(reward);
     if (ticketReward) setTicketBalance(ticketBalance + 1);
     state.batches++;
@@ -1543,7 +1574,7 @@
     state.balance -= item.cost; state.upgrades.push(id); state.equipped.push(id);
     markTaskProgress('upgrade'); const unlocked = ensureAchievements(); saveState(); render(); confirmPurchase(item.id, `${item.name} added to your kitchen.`); scheduleAchievementNotice(unlocked);
   });
-  $('taskList').addEventListener('click', event => {
+  $('screen-tasks').addEventListener('click', event => {
     const button = event.target.closest('[data-claim-task]');
     if (!button) return;
     const id = button.dataset.claimTask;
@@ -1568,14 +1599,20 @@
     if (serverEconomyEnabled) {
       if (!dailyDefinition) return;
       runEconomyCommand('claim_task', { taskId: id }).then(result => {
-        if (result?.operation?.status === 'applied') toast(`Daily task complete: +${result.operation.result.dumplings} dumplings.`);
+        if (result?.operation?.status === 'applied') toast(`Daily task complete: +${result.operation.result.dumplings} dumplings.${result.operation.result.tickets ? " +1 ticket for all daily tasks!" : ""}`);
       });
       return;
     }
     if (state.dailyDate !== nowDay() || !task || !dailyDefinition || !rules.taskClaimAllowed({ ...dailyDefinition, claimed: task.claimed })) return;
     task.claimed = true; addDumplings(dailyDefinition.reward);
+    const bonus = taskBonusDay !== state.dailyDate && dailyTaskSet().every(item => item.claimed);
+    if (bonus) {
+      taskBonusDay = state.dailyDate;
+      try { localStorage.setItem(TICKET_STORAGE_KEY + ':tasks', taskBonusDay); } catch {}
+      setTicketBalance(ticketBalance + 1);
+    }
     if (id === 'cook') { state.taskClaimedOn = nowDay(); state.taskBalanceRewardVersion = 1; }
-    const unlocked = ensureAchievements(); saveState(); render(); toast(`Daily task complete: +${dailyDefinition.reward} dumplings.`); scheduleAchievementNotice(unlocked);
+    const unlocked = ensureAchievements(); saveState(); render(); toast(`Daily task complete: +${dailyDefinition.reward} dumplings.${bonus ? " +1 ticket for all daily tasks!" : ""}`); scheduleAchievementNotice(unlocked);
   });
   $('achievementList').addEventListener('click', event => {
     const button = event.target.closest('[data-claim-achievement]');

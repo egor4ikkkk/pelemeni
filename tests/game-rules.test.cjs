@@ -5,7 +5,12 @@ const rules = require('../game-rules.js');
 test('daily ticket tiers rise on each tenth streak day and reset after a break', () => {
   assert.deepEqual([0, 1, 9, 10, 19, 20, 1].map(day => rules.ticketProgress(day).daily), [0, 1, 1, 2, 2, 3, 1]);
   assert.deepEqual(rules.ticketProgress(10), { daily: 2, nextDay: 20, nextDaily: 3, progress: 0 });
+  assert.deepEqual(rules.ticketProgress(40), { daily: 5, nextDay: null, nextDaily: 5, progress: 10 });
+  assert.equal(rules.ticketProgress(100).daily, 5);
   assert.equal(rules.BATCH_TICKET_CHANCE, 0.1);
+  assert.equal(rules.batchTicketReward(0, 0.09), true);
+  assert.equal(rules.batchTicketReward(8, 0.1), false);
+  assert.equal(rules.batchTicketReward(9, 0.99), true);
 });
 
 function loadAppNormalizer() {

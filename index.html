@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..1000&family=Nunito:wght@400..1000&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=ticket-guide-1" />
+  <link rel="stylesheet" href="styles.css?v=task-groups-1" />
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -222,7 +222,7 @@
         </div>
         <div class="cook-panel"><div class="cook-topline"><span class="cook-state"><span class="state-dot"></span><span id="statusText">Kitchen is ready</span></span><div class="pot-state-indicators" id="potStateIndicators" role="group" aria-label="Cooking pot status"><span class="pot-state-indicator" id="potIndicator1" data-state="free" role="img" aria-label="Pot 1: free"><span class="pot-indicator-number">1</span><svg viewBox="0 0 32 32" aria-hidden="true"><path class="pot-indicator-handles" d="M8 16H6.5A1.5 1.5 0 0 0 5 17.5v.7a1.5 1.5 0 0 0 1.5 1.5H8m16-3.7h1.5a1.5 1.5 0 0 1 1.5 1.5v.7a1.5 1.5 0 0 1-1.5 1.5H24"/><path class="pot-indicator-body" d="M8 13h16l-1.2 8.7a3.2 3.2 0 0 1-3.2 2.8h-7.2a3.2 3.2 0 0 1-3.2-2.8z"/><path class="pot-indicator-rim" d="M7 12.5h18M10 10.6c1.2-1.4 3.2-2.1 6-2.1s4.8.7 6 2.1M16 7v1.5"/><path class="pot-indicator-highlight" d="M11 16v3m10-3-.4 3"/><circle class="indicator-bubble bubble-one" cx="12" cy="18" r="1.1"/><circle class="indicator-bubble bubble-two" cx="17" cy="20" r="1.1"/><circle class="indicator-bubble bubble-three" cx="21" cy="17" r="1.1"/><path class="indicator-steam steam-one" d="M11 8c-2-2 2-3 0-5"/><path class="indicator-steam steam-two" d="M16 7c-2-2 2-3 0-5"/><path class="indicator-steam steam-three" d="M21 8c-2-2 2-3 0-5"/></svg></span><span class="pot-state-indicator" id="potIndicator2" data-state="free" role="img" aria-label="Pot 2: free" hidden><span class="pot-indicator-number">2</span><svg viewBox="0 0 32 32" aria-hidden="true"><path class="pot-indicator-handles" d="M8 16H6.5A1.5 1.5 0 0 0 5 17.5v.7a1.5 1.5 0 0 0 1.5 1.5H8m16-3.7h1.5a1.5 1.5 0 0 1 1.5 1.5v.7a1.5 1.5 0 0 1-1.5 1.5H24"/><path class="pot-indicator-body" d="M8 13h16l-1.2 8.7a3.2 3.2 0 0 1-3.2 2.8h-7.2a3.2 3.2 0 0 1-3.2-2.8z"/><path class="pot-indicator-rim" d="M7 12.5h18M10 10.6c1.2-1.4 3.2-2.1 6-2.1s4.8.7 6 2.1M16 7v1.5"/><path class="pot-indicator-highlight" d="M11 16v3m10-3-.4 3"/><circle class="indicator-bubble bubble-one" cx="12" cy="18" r="1.1"/><circle class="indicator-bubble bubble-two" cx="17" cy="20" r="1.1"/><circle class="indicator-bubble bubble-three" cx="21" cy="17" r="1.1"/><path class="indicator-steam steam-one" d="M11 8c-2-2 2-3 0-5"/><path class="indicator-steam steam-two" d="M16 7c-2-2 2-3 0-5"/><path class="indicator-steam steam-three" d="M21 8c-2-2 2-3 0-5"/></svg></span></div></div>
           <div class="progress-track" id="progressTrack"><div class="progress-fill" id="progress"></div></div><p class="cook-hint" id="cookHint">Kitchen status will appear after your save loads.</p>
-          <div class="cook-actions" id="cookActions"><button class="primary-button" id="cookButton" data-pot="1" type="button"><span id="buttonText">Start cooking</span><span class="button-arrow">→</span></button><button class="primary-button second-cook-button" id="cookButton2" data-pot="2" type="button"><span id="buttonText2">Start Pot 2</span><span class="button-arrow">→</span></button></div><p class="reward-note" id="rewardNote"><span><b id="batchRange">10–15</b>Dumplings</span><span><b id="kitchenSaving">0%</b>Time saved</span><span><b>10%</b>Ticket chance</span></p>
+          <div class="cook-actions" id="cookActions"><button class="primary-button" id="cookButton" data-pot="1" type="button"><span id="buttonText">Start cooking</span><span class="button-arrow">→</span></button><button class="primary-button second-cook-button" id="cookButton2" data-pot="2" type="button"><span id="buttonText2">Start Pot 2</span><span class="button-arrow">→</span></button></div><p class="reward-note" id="rewardNote"><span><b id="batchRange">10–15</b>Dumplings</span><span><b id="kitchenSaving">0%</b>Time saved</span><span><b>10%</b>Base chance</span></p>
         </div>
       </section>
       <div class="active-batch-list" id="activeBatchList"></div>
@@ -233,7 +233,7 @@
       <div class="section-switch" role="group" aria-label="Upgrade category"><button type="button" aria-pressed="true" aria-controls="tools">Cooking</button><button type="button" aria-pressed="false" aria-controls="gear">Kitchen gear</button></div><div id="upgradeList" class="upgrade-list"></div></section>
     <section class="screen" id="screen-tasks" data-screen="tasks">
       <div class="page-heading"><span class="overline">KITCHEN CLUB</span><h1>Tasks <em>&amp; rewards</em></h1></div>
-      <div class="section-switch" role="group" aria-label="Activities"><button type="button" aria-pressed="true" aria-controls="daily">Daily</button><button type="button" aria-pressed="false" aria-controls="games">Arcade</button><button type="button" aria-pressed="false" aria-controls="friends">Friends</button></div>
+      <div class="section-switch" role="group" aria-label="Activities"><button type="button" aria-pressed="true" aria-controls="daily">Daily</button><button type="button" aria-pressed="false" aria-controls="general">General</button><button type="button" aria-pressed="false" aria-controls="games">Arcade</button><button type="button" aria-pressed="false" aria-controls="friends">Friends</button></div>
       <div id="games" hidden>
       <section class="arcade-card arcade-launch-card" aria-labelledby="arcadeLaunchTitle">
         <div class="arcade-heading"><div><span class="task-tag">FREE TEST PLAY · 30 SECONDS</span><h2 id="arcadeLaunchTitle">Pelmeni catch</h2><p>Catch dumplings, dodge bombs, and watch for ice.</p></div><span class="arcade-launch-icon" aria-hidden="true"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 23C6 13 12 7 20 7s14 6 15 16c-3 7-9 10-15 10S8 30 5 23Z"/><path d="M6 22c4 2 7 3 14 3s11-1 14-3"/></svg></span></div>
@@ -242,9 +242,10 @@
       <section class="daily-overview" aria-labelledby="ticketGuideTitle">
         <h2 id="ticketGuideTitle">How to earn tickets</h2>
         <strong id="ticketToday"></strong>
-        <span>Claim your daily reward. Every 10 days in a row adds one more ticket per day.</span>
+        <span>Claim your daily reward. Every 10 days in a row adds one more ticket per day, up to 5.</span>
         <progress id="ticketProgress" max="10" aria-labelledby="ticketMilestone"></progress>
         <strong id="ticketMilestone"></strong>
+        <span>Claim all daily tasks for 1 extra ticket.</span>
         <span id="ticketChance"></span>
       </section>
       </div>
@@ -270,6 +271,15 @@
       </div>
       <div class="task-list" id="taskList"></div>
       <p class="fine-print">Daily tasks reset at 00:00 UTC.</p>
+      </div>
+      <div id="general" hidden>
+        <div class="daily-overview">
+          <h2 id="generalSummary"></h2>
+          <progress id="generalMeter" aria-labelledby="generalSummary"></progress>
+          <button type="button" class="streak-claim-button" id="claimLevelReward" hidden></button>
+          <span>One-time rewards · Progress never resets.</span>
+        </div>
+        <div class="task-list" id="generalTaskList"></div>
       </div>
       <div id="friends" hidden>
       <section class="referral-card" id="referralCard" aria-labelledby="referralTitle">
@@ -306,5 +316,5 @@
     <section class="screen" id="screen-profile" data-screen="profile"><div class="page-heading"><span class="overline">YOUR KITCHEN JOURNEY</span><h1>Player <em>profile</em></h1></div><article class="profile-card"><div class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><path d="M22 55c2-22 13-35 28-35s26 13 28 35c-6 13-16 19-28 19S28 68 22 55Z"/><path d="M24 53q26 10 52 0"/><ellipse cx="41" cy="52" rx="2" ry="3"/><ellipse cx="59" cy="52" rx="2" ry="3"/><path d="M45 61q5 5 10 0"/></svg></div><h2 id="playerName">Little Chef</h2><span class="profile-caption" id="accountStatus">LOCAL DEMO · THIS DEVICE</span><div class="profile-stats"><div><small>TOTAL SCORE</small><b id="profileScore">0</b></div><div><small>PLAYER LEVEL</small><b id="profileKitchenLevel">1</b></div><div><small>UPGRADE ITEMS</small><b id="profileUpgradeCount">0</b></div></div><div class="level-summary"><span id="profileGoal"></span><progress id="profileProgress" aria-labelledby="profileGoal"></progress></div><small class="joined-date">Playing since <span id="joinedDate">Today</span></small></article><article id="kitchenJourney"></article><section class="profile-detail-grid" aria-label="Player statistics"><article class="profile-detail-card"><small>COLLECTED BATCHES</small><strong id="profileCollectedBatches">0</strong><span>Finished batches collected</span></article><article class="profile-detail-card"><small>VISIT STREAK</small><strong><span id="profileCurrentStreak">0</span> <small>current</small></strong><span><b id="profileBestStreak">0</b> best days</span></article><article class="profile-detail-card"><small>INVITED FRIENDS</small><strong id="profileInvitedFriends">—</strong><span id="profileInvitedFriendsNote">Open Tasks to load invite stats</span></article><article class="profile-detail-card"><small>ACHIEVEMENTS</small><strong><span id="profileAchievementsCount">0</span><small> / 25</small></strong><span><b id="profileAchievementClaimsCount">0</b> rewards claimed</span></article></section><section class="achievement-section"><div class="page-heading"><span class="overline">MILESTONES</span><h2>Achievements</h2><p>Unlock milestones and claim each dumpling reward once.</p></div><div id="achievementList" class="achievement-list"></div></section></section>
 
     <nav class="bottom-nav" aria-label="Main navigation"><button class="nav-item selected" aria-current="page" data-tab="kitchen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Kitchen</span></button><button class="nav-item" data-tab="upgrades" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 13h6l-1 9 9-12h-6z"/></svg><span>Upgrades</span></button><button class="nav-item" data-tab="tasks" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 2h6v4H9zM9 11h6m-6 4h6"/></svg><span>Tasks</span><i class="nav-dot" id="taskDot"></i></button><button class="nav-item" data-tab="leaders" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l2 4-2 5h-8L6 8zM8 13l-1 8h10l-1-8M6 7H3v2q0 4 4 4m11-6h3v2q0 4-4 4"/></svg><span>Leaders</span></button><button class="nav-item" data-tab="profile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></button></nav>
-  </main><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="game-rules.js?v=ticket-guide-1"></script><script src="i18n.js?v=english-only-2"></script><script src="app.js?v=ticket-guide-1"></script>
+  </main><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="game-rules.js?v=task-groups-1"></script><script src="i18n.js?v=english-only-2"></script><script src="app.js?v=task-groups-1"></script>
 </body></html>

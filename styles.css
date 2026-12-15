@@ -2015,8 +2015,11 @@ body[data-theme="dark"] { background: #06191c; }
 #rewardNote b { color: var(--accent-ink); }
 #rewardNote #kitchenSaving { color: #92e1c4; }
 #dailySummary { margin: 20px 0 12px; font-size: 17px; color: var(--accent-ink); }
-#taskList .task-claim { min-width: 0; width: 100%; padding-inline: 3px; white-space: normal; }
-#taskList .task-reward { min-width: 0; }
+#screen-tasks .task-claim { min-width: 0; width: 100%; padding-inline: 3px; white-space: normal; }
+#screen-tasks .task-reward { min-width: 0; }
+#screen-tasks .section-switch { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+#screen-tasks .section-switch button { position: relative; min-width: 0; padding-inline: 0; font-size: clamp(12px, 3.5vw, 15px); }
+#screen-tasks .has-reward::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: #ff9368; }
 .batch-preview {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -2121,14 +2124,14 @@ body[data-theme="dark"] { background: #06191c; }
   background: linear-gradient(115deg, #204846, #102e32);
   border: 1px solid #41766a; border-radius: 17px; padding: 14px;
 }
-.daily-overview #dailySummary { margin: 0; color: #fff3da; font-size: 17px; }
-#dailyMeter { width: 100%; height: 7px; accent-color: #81d8bc; border-radius: 5px; overflow: hidden; }
-#dailyMeter::-webkit-progress-bar { background: #092629; }
-#dailyMeter::-webkit-progress-value { background: #81d8bc; }
+.daily-overview :is(#dailySummary, #generalSummary) { margin: 0; color: #fff3da; font-size: 17px; }
+:is(#dailyMeter, #generalMeter) { width: 100%; height: 7px; accent-color: #81d8bc; border-radius: 5px; overflow: hidden; }
+:is(#dailyMeter, #generalMeter)::-webkit-progress-bar { background: #092629; }
+:is(#dailyMeter, #generalMeter)::-webkit-progress-value { background: #81d8bc; }
 #dailyReady { color: #a6ebd2; font-size: 13px; }
 #ticketGuideTitle { margin: 0; color: #fff3da; font-size: 17px; }
 #ticketToday, #ticketMilestone { color: #ffda98; font-size: 14px; }
-#games .daily-overview span { font-size: 14px; line-height: 1.4; color: #cbe5dc; }
+:is(#games, #general) .daily-overview span { font-size: 14px; line-height: 1.4; color: #cbe5dc; }
 #ticketProgress { width: 100%; height: 8px; accent-color: #81d8bc; }
 .burner.upgraded > ellipse { stroke: var(--metal); }
 .burner.upgraded circle { fill: var(--metal); }
