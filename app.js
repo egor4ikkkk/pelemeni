@@ -725,7 +725,7 @@
     if (!claim) return false;
     state.streakRewardClaims = claim.streakRewardClaims;
     state.loginRewardDate = claim.loginRewardDate;
-    const ticketsEarned = 1 + Math.floor(state.streakCurrent / 10);
+    const ticketsEarned = rules.ticketProgress(state.streakCurrent).daily;
     setTicketBalance(ticketBalance + ticketsEarned);
     addDumplings(claim.amount);
     const unlocked = ensureAchievements();
@@ -807,7 +807,11 @@
     const rewardClaimedToday = state.streakRewardClaims.includes(rules.streakClaimKey(today));
     const clockBehind = rules.validUtcDay(state.dailyDate) && nowDay() < state.dailyDate;
     const todayReward = rules.streakRewardAmount(state.streakCurrent);
-    const ticketsToday = 1 + Math.floor(state.streakCurrent / 10);
+    const { daily: ticketsToday, nextDay, nextDaily, progress } = rules.ticketProgress(state.streakCurrent);
+    $('ticketToday').textContent = `+${ticketsToday} ${ticketsToday === 1 ? 'ticket' : 'tickets'} · ${rewardClaimedToday ? 'Collected' : canClaimToday ? 'Claim in Daily' : 'Daily reward'}`;
+    $('ticketMilestone').textContent = `Day ${nextDay} · ${nextDaily} tickets per day`;
+    $('ticketProgress').value = progress;
+    $('ticketChance').textContent = `${rules.BATCH_TICKET_CHANCE * 100}% chance of 1 extra ticket per batch collected.`;
     const nextReward = rules.streakRewardAmount(state.streakCurrent + 1);
     const streakDay = Math.max(1, state.streakCurrent);
     const weekStart = streakDay - (streakDay - 1) % 7;
@@ -828,7 +832,8 @@
       ? 'Your device date is earlier than the last recorded game day.'
       : rewardClaimedToday ? `Reward received: +${todayReward} dumplings and ${ticketsToday} ticket${ticketsToday === 1 ? '' : 's'}.`
       : canClaimToday ? `Claim +${todayReward} dumplings and ${ticketsToday} ticket${ticketsToday === 1 ? '' : 's'}.` : 'Today’s visit has not been recorded yet.';
-    $('streakNextReward').textContent = `Next reward: +${nextReward} dumplings`;
+    const tomorrowTickets = rules.ticketProgress(state.streakCurrent + 1).daily;
+    $('streakNextReward').textContent = `Next: +${nextReward} dumplings · ${tomorrowTickets} ticket${tomorrowTickets === 1 ? '' : 's'}`;
     $('streakNextReward').hidden = !rewardClaimedToday || clockBehind;
     $('streakCountdownWrap').hidden = !rewardClaimedToday || clockBehind;
     $('claimStreakButton').disabled = !canClaimToday;
@@ -1427,7 +1432,7 @@
     playDumplingCollection(batch.pot);
     const bonus = rules.decorationBonus(state.equipped);
     const reward = rules.batchDumplingReward(10 + Math.floor(Math.random() * 6), state.upgradeLevels, bonus);
-    const ticketReward = Math.random() < 0.1;
+    const ticketReward = Math.random() < rules.BATCH_TICKET_CHANCE;
     addDumplings(reward);
     if (ticketReward) setTicketBalance(ticketBalance + 1);
     state.batches++;

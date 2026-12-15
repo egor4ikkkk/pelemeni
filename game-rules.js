@@ -34,6 +34,12 @@
     return level;
   }
   function levelReward(level) { return 10 + Math.max(0, level - 2) * 5; }
+  const BATCH_TICKET_CHANCE = 0.1;
+  function ticketProgress(streakDay) {
+    const day = Number.isSafeInteger(streakDay) && streakDay > 0 ? streakDay : 0;
+    const tier = Math.floor(day / 10);
+    return { daily: day ? tier + 1 : 0, nextDay: (tier + 1) * 10, nextDaily: tier + 2, progress: day % 10 };
+  }
   function streakRewardAmount(streakDay) {
     if (!Number.isSafeInteger(streakDay) || streakDay < 1) return 0;
     return Math.min(10, Math.floor(streakDay / 2) + 1);
@@ -164,7 +170,7 @@
     start.setUTCDate(start.getUTCDate() - Math.min(streakLength - 1, 36_500));
     return start.toISOString().slice(0, 10);
   }
-  const rules = { BASE_COOK_MS, decorationBonus, STOVE_LEVEL_COSTS, LEVEL_THRESHOLDS, DAILY_TASK_REWARDS, DAILY_TASK_VARIANTS, UPGRADE_DEFINITIONS, DECORATION_DEFINITIONS, upgradeCost, playerLevel, levelReward, streakRewardAmount, streakVisitKey, streakClaimKey, canClaimStreakReward, prepareStreakRewardClaim, recordStreakRewardClaim, recordStreakVisit, normalizeStreakRewardClaims, kitchenLevel, cookDuration, upgradePurchaseQuote, batchDumplingReward, batchDumplingRange, taskClaimAllowed, completedDailyTaskCount, prepareAchievementClaim, dailyTaskVariantForDate, dailyTaskVariant, dailyTaskProgress, validUtcDay, utcMidnightCountdown, advanceStreak, streakRewardKey, inferStreakStartDate };
+  const rules = { ticketProgress, BATCH_TICKET_CHANCE, BASE_COOK_MS, decorationBonus, STOVE_LEVEL_COSTS, LEVEL_THRESHOLDS, DAILY_TASK_REWARDS, DAILY_TASK_VARIANTS, UPGRADE_DEFINITIONS, DECORATION_DEFINITIONS, upgradeCost, playerLevel, levelReward, streakRewardAmount, streakVisitKey, streakClaimKey, canClaimStreakReward, prepareStreakRewardClaim, recordStreakRewardClaim, recordStreakVisit, normalizeStreakRewardClaims, kitchenLevel, cookDuration, upgradePurchaseQuote, batchDumplingReward, batchDumplingRange, taskClaimAllowed, completedDailyTaskCount, prepareAchievementClaim, dailyTaskVariantForDate, dailyTaskVariant, dailyTaskProgress, validUtcDay, utcMidnightCountdown, advanceStreak, streakRewardKey, inferStreakStartDate };
   if (typeof module !== 'undefined' && module.exports) module.exports = rules;
   else root.PelmeniRules = rules;
 })(globalThis);

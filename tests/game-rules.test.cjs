@@ -2,6 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const rules = require('../game-rules.js');
 
+test('daily ticket tiers rise on each tenth streak day and reset after a break', () => {
+  assert.deepEqual([0, 1, 9, 10, 19, 20, 1].map(day => rules.ticketProgress(day).daily), [0, 1, 1, 2, 2, 3, 1]);
+  assert.deepEqual(rules.ticketProgress(10), { daily: 2, nextDay: 20, nextDaily: 3, progress: 0 });
+  assert.equal(rules.BATCH_TICKET_CHANCE, 0.1);
+});
+
 function loadAppNormalizer() {
   const fs = require('node:fs');
   const path = require('node:path');
