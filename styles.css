@@ -2020,3 +2020,151 @@ body[data-theme="dark"] { background: #06191c; }
   #rewardNote > span { font-size: 11px; padding-inline: 2px; }
   .batch-preview strong { font-size: 17px; }
 }
+
+#screen-upgrades .section-switch {
+  background: #092629;
+  border: 1px solid var(--surface-line);
+  border-radius: 17px;
+  padding: 4px;
+}
+#screen-upgrades .section-switch button { min-height: 40px; border-radius: 12px; font-size: 14px; }
+#appShell #upgradeList .upgrade-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: clamp(10px, 3.4vw, 16px);
+  background: linear-gradient(130deg, #204846, #102e32 75%);
+  border-radius: 20px;
+  box-shadow: inset 0 1px #ffffff0d, 0 5px 12px #00131226;
+}
+#appShell #upgradeList .can-buy { border-color: #518a7a; }
+#appShell #upgradeList :is(.equipped, .maxed) { border-color: #7ad8b3; }
+#upgradeList .upgrade-art {
+  --glow: #367f79;
+  display: grid;
+  place-items: center;
+  width: clamp(56px, 17vw, 74px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 4px;
+  background: radial-gradient(circle at 42% 32%, var(--glow), #092329 95%);
+  border: 1px solid #ffffff24;
+  border-radius: 17px;
+  box-shadow: inset 0 2px 6px #04131144;
+}
+#upgradeList :is([data-upgrade-id="good-stove"], [data-upgrade-id="grandma-recipe"]) .upgrade-art,
+#upgradeList .decor-icon-wooden-spoon { --glow: #92533a; }
+#upgradeList .decor-icon-blue-tile { --glow: #4283b9; }
+#upgradeList .decor-icon-herb-pot { --glow: #548558; }
+#upgradeList .upgrade-art svg {
+  width: 100%; height: auto; max-width: none; max-height: none;
+  filter: drop-shadow(0 3px 2px #00171c70);
+}
+#upgradeList .upgrade-title-row { display: flex; justify-content: space-between; gap: 5px; }
+#upgradeList .upgrade-title-row h2 { font-size: clamp(15px, 4vw, 18px); color: #fff3da; white-space: normal; }
+#upgradeList .level-pill { background: #0c3032; color: #aff2d5; border: 1px solid #41766a; font-size: 11px; }
+#upgradeList .upgrade-level-track {
+  height: 6px;
+  background: #48716b;
+  mask: linear-gradient(to right, black calc(100% - 2px), transparent 0) 0 0 / calc(100% / var(--levels)) 100%;
+}
+#upgradeList .upgrade-effect-pair { display: grid; grid-template-columns: 1fr 1.2fr; gap: 6px; }
+#appShell #upgradeList .upgrade-effect-pair > div {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  padding: 7px; border: none; border-radius: 10px; min-width: 0;
+}
+#appShell #upgradeList .upgrade-effect-pair .next-effect { background: #235149; }
+#upgradeList .upgrade-effect-pair small { color: #bfd9d3; font-size: 10px; }
+#upgradeList .upgrade-effect-pair b { font-size: 13px; white-space: normal; }
+#upgradeList .upgrade-copy p, #upgradeList .upgrade-effect { font-size: 13px; line-height: 1.4; }
+#upgradeList .upgrade-purchase {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr minmax(102px, 40%);
+  gap: 0 8px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff17;
+  justify-items: start;
+}
+#upgradeList .upgrade-purchase .upgrade-button { grid-area: 1 / 2 / span 2; min-height: 44px; font-size: 14px; }
+#upgradeList .upgrade-button:disabled { background: #254447; color: #b4cbc6; border-color: #436361; }
+#upgradeList .maxed .upgrade-button { grid-column: 1 / -1; color: #a6ebd2; background: #22564b; }
+#upgradeList .upgrade-price { gap: 6px; color: #ffda98; }
+#upgradeList .upgrade-price svg { width: 21px; height: 21px; }
+#upgradeList .upgrade-price b { font-size: 17px; }
+#upgradeList .upgrade-price span { font-size: 11px; color: #b7cfca; }
+#upgradeList .upgrade-shortfall { color: #ffc098; font-size: 12px; }
+#upgradeList .upgrade-owned-state { font-size: 13px; }
+#upgradeList .yield-preview {
+  display: flex; flex-wrap: wrap; justify-content: space-between;
+  gap: 3px 6px; font-size: 12px; color: #bed6ce;
+}
+#upgradeList .yield-preview strong { color: #ffda98; white-space: nowrap; }
+.daily-overview {
+  display: grid; gap: 9px; margin-block: 16px;
+  background: linear-gradient(115deg, #204846, #102e32);
+  border: 1px solid #41766a; border-radius: 17px; padding: 14px;
+}
+.daily-overview #dailySummary { margin: 0; color: #fff3da; font-size: 17px; }
+#dailyMeter { width: 100%; height: 7px; accent-color: #81d8bc; border-radius: 5px; overflow: hidden; }
+#dailyMeter::-webkit-progress-bar { background: #092629; }
+#dailyMeter::-webkit-progress-value { background: #81d8bc; }
+#dailyReady { color: #a6ebd2; font-size: 13px; }
+.burner.upgraded > ellipse { stroke: var(--metal); }
+.burner.upgraded circle { fill: var(--metal); }
+#rewardWeek {
+  display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px;
+  padding: 0; margin: 12px 0; list-style: none; grid-column: 1 / -1;
+}
+#rewardWeek li {
+  display: grid; justify-items: center; gap: 4px; padding: 7px 0;
+  background: #092629; color: #cbe5dc; font-size: clamp(9px,2.7vw,12px); border-radius: 9px;
+}
+#rewardWeek [aria-current] { background: #275b4d; box-shadow: inset 0 0 0 1px #91e6c6; color: white; }
+#rewardWeek strong { font-size: 13px; color: #ffda98; }
+#rewardWeek b { color: #91e6c6; font-size: 16px; line-height: 20px; }
+.week-icon { width: 20px; height: 20px; fill: #fff0c8; stroke: #ce9046; stroke-width: 2; }
+.collection-token { position: fixed; inset: 0 auto auto 0; z-index: 999; pointer-events: none; }
+.collection-token svg { width: 34px; height: 34px; }
+#kitchenJourney { margin: 14px 0; padding: 16px; background: linear-gradient(125deg,#225248,#102f33); border: 1px solid #47796a; border-radius: 20px; }
+#kitchenJourney header, #kitchenJourney > div { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 800; }
+#kitchenJourney span { flex: 1; background: #102f32; border-radius: 12px; display: grid; justify-items: center; padding: 6px; margin: 12px 0; color: #ffda98; font-size: 13px; }
+#kitchenJourney svg { width: 44px; height: 44px; }
+#kitchenJourney small { color: #b6e8d6; font-size: 12px; }
+.collection-track { display: block; margin-top: 6px; height: 5px; background: #092629; border-radius: 5px; overflow: hidden; }
+.collection-track i { display: block; height: 100%; background: #81d8bc; }
+#referralLink { font-size: 16px; }
+body.arcade-open { overflow: hidden; }
+#screen-arcade.active {
+  position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
+  width: 100%; max-width: none; height: 100vh; height: 100dvh; margin: 0;
+  background: #082526; gap: 6px; overflow: hidden;
+  padding: calc(6px + max(env(safe-area-inset-top), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px))
+    max(6px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+}
+#screen-arcade .arcade-page-heading, #screen-arcade .arcade-instructions { display: none; }
+#arcadeBackButton { margin: 0; min-height: 40px; align-self: flex-start; }
+#appShell #screen-arcade .arcade-game-card {
+  display: flex; flex-direction: column; min-height: 0; flex: 1; width: 100%;
+  margin: 0; padding: 0; gap: 6px; background: none; border: 0; overflow: auto;
+}
+#screen-arcade .arcade-hud { margin: 0; padding: 4px 10px; }
+#arcadePlayfield {
+  flex: 1; width: 100%; min-height: 0; height: auto; max-height: none; margin: 0;
+  background: radial-gradient(ellipse at bottom, #245953, #0b2433 85%); border-color: #467770;
+}
+#arcadeCanvas, #arcadePlayfield { touch-action: none; user-select: none; -webkit-touch-callout: none; }
+#arcadeFooter { margin: 0; min-height: 42px; padding: 0 6px; }
+#arcadeStartButton:disabled { display: none; }
+#arcadeResult { margin: auto; flex-shrink: 0; }
+@media (max-height: 480px) {
+  #screen-arcade .arcade-hud { position: absolute; top: 6px; right: 12px; width: 55%; }
+  #arcadeOverlay .arcade-overlay-icon { display: none; }
+}
+#appShell #upgradeList .equipped .upgrade-button { background: #143937; color: #b4efda; border-color: #548e80; box-shadow: none; }
+@media (max-width: 360px) {
+  #appShell #upgradeList .upgrade-card { gap: 8px; }
+  #upgradeList .level-pill { padding: 4px; }
+  #upgradeList .upgrade-effect-pair b { font-size: 12px; }
+}

@@ -6,13 +6,79 @@
   <meta name="theme-color" content="#07182c" />
   <meta name="description" content="A cozy little dumpling kitchen." />
   <title>Pelmeni Clicker</title>
+  <script src="touch-gesture-guard.js?v=zoom-lock-1"></script>
   <script src="https://telegram.org/js/telegram-web-app.js?64"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..1000&family=Nunito:wght@400..1000&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=kitchen-loading-1" />
+  <link rel="stylesheet" href="styles.css?v=arcade-full-1" />
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="gearEnamel">
+        <stop stop-color="#278889"/><stop offset=".24" stop-color="#91f4d9"/><stop offset=".62" stop-color="#38b8ac"/><stop offset="1" stop-color="#146172"/>
+      </linearGradient>
+      <linearGradient id="gearCopper" x2=".35" y2="1">
+        <stop stop-color="#fff1b3"/><stop offset=".5" stop-color="#ffb562"/><stop offset="1" stop-color="#bc5631"/>
+      </linearGradient>
+      <symbol id="upgrade-large-pot" viewBox="0 0 64 64">
+        <path d="M14 30H8q-8 0-3 6l10 4m35-10h6q8 0 3 6l-10 4" fill="none" stroke="#ffc06f" stroke-width="4"/>
+        <path d="M11 23h42l-2 23q-1 10-19 10T13 46Z" fill="url(#gearEnamel)" stroke="#153a42" stroke-width="2"/>
+        <path d="M13 29q19 6 38 0M15 47q17 7 34 0" fill="none" stroke="#146070" stroke-width="2"/>
+        <path d="M10 24q3-12 22-12t22 12q-19 6-44 0" fill="url(#gearEnamel)" stroke="#144854" stroke-width="2"/>
+        <path d="M10 24q22 6 44 0" fill="none" stroke="#ffe2a1" stroke-width="3" stroke-linecap="round"/>
+        <rect x="25" y="7" width="14" height="8" rx="4" fill="url(#gearCopper)"/>
+        <path d="M18 20l5-3m-4 18 1 7" stroke="#edffec" stroke-width="3" stroke-linecap="round"/>
+        <path d="M32 33q1 5 6 6-5 1-6 6-1-5-6-6 5-1 6-6" fill="#fff1bb"/>
+      </symbol>
+      <symbol id="upgrade-second-pot" viewBox="0 0 64 64">
+        <use href="#upgrade-large-pot" width="45" height="45" y="1"/>
+        <use href="#upgrade-large-pot" width="46" height="46" x="18" y="18"/>
+        <path d="M51 5v12m-6-6h12" stroke="#ffdf91" stroke-width="4" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="upgrade-good-stove" viewBox="0 0 64 64">
+        <rect x="10" y="29" width="44" height="29" rx="6" fill="#172f39"/>
+        <rect x="7" y="25" width="50" height="29" rx="6" fill="url(#gearEnamel)" stroke="#103b44" stroke-width="2"/>
+        <rect x="6" y="23" width="52" height="7" rx="3" fill="#233c48" stroke="#ffce80" stroke-width="2"/>
+        <path d="M18 22Q14 17 21 9q0 6 4 5L32 2q8 6 7 13l6-6q6 8 1 13Z" fill="#ff8544"/>
+        <path d="M23 22q6-3 9-11 3 8 9 11Z" fill="#fff097"/>
+        <rect x="13" y="35" width="24" height="14" rx="3" fill="#213544"/>
+        <path d="M17 39h16m-16 5h16" stroke="#ffa250" stroke-width="2"/>
+        <circle cx="46" cy="42" r="6" fill="url(#gearCopper)" stroke="#613b30" stroke-width="2"/>
+        <path d="M46 42l2-4" stroke="#713a21" stroke-width="2"/>
+      </symbol>
+      <symbol id="upgrade-grandma-recipe" viewBox="0 0 64 64">
+        <g transform="rotate(-12 32 32)">
+          <rect x="10" y="6" width="44" height="52" rx="6" fill="#953b37"/>
+          <rect x="13" y="46" width="40" height="9" rx="4" fill="#ffe3ad"/>
+          <path d="M34 49h10v13l-5-4-5 4Z" fill="#53d3bd"/>
+          <rect x="10" y="5" width="44" height="44" rx="5" fill="#db6150"/>
+          <path d="M17 6v42" stroke="#98393b" stroke-width="4"/>
+          <rect x="22" y="10" width="27" height="34" rx="3" fill="none" stroke="#ffd586" stroke-width="2"/>
+          <path d="M35 37C10 22 31 13 35 23c6-10 24 0 0 14" fill="#fff0c3"/>
+        </g>
+      </symbol>
+      <symbol id="upgrade-herb-pot" viewBox="0 0 64 64">
+        <path d="M32 39Q32 26 16 19m16 20q0-13 16-21M32 38V12" fill="none" stroke="#8ed576" stroke-width="3"/>
+        <path d="M32 24Q16 12 35 2q11 13-3 22M25 29Q6 32 5 12q19 0 20 17" fill="#a7e67b"/>
+        <path d="M38 26Q37 9 57 8q-1 17-19 18M41 34q6-10 19-9-5 13-19 9M24 33Q12 23 4 29q7 10 20 4" fill="#49bd80"/>
+        <path d="M13 36h38l-5 20q-14 6-28 0Z" fill="url(#gearCopper)"/>
+        <rect x="10" y="32" width="44" height="9" rx="4" fill="#ffad72" stroke="#973e2f" stroke-width="2"/>
+        <path d="M18 46l7 6 7-6 7 6 7-6" fill="none" stroke="#fff2bd" stroke-width="3"/>
+      </symbol>
+      <symbol id="upgrade-blue-tile" viewBox="0 0 64 64">
+        <g transform="rotate(9 32 32)">
+          <rect x="7" y="9" width="50" height="51" rx="6" fill="#528cc1"/>
+          <use href="#delftPanel" x="6" y="5" width="52" height="52"/>
+        </g>
+      </symbol>
+      <symbol id="upgrade-wooden-spoon" viewBox="0 0 64 64">
+        <use href="#carvedSpoon" x="20" width="24" height="64" transform="rotate(40 32 32)"/>
+        <path d="M15 11q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8M48 40l2 5 4 1-4 2-2 5-2-5-4-2 4-1Z" fill="#ffe6a9"/>
+      </symbol>
+    </defs>
+  </svg>
   <div class="loading-screen" id="loadingScreen" role="status" aria-live="polite">
     <div class="loading-content">
       <svg class="loading-scene" viewBox="0 0 260 220" aria-hidden="true">
@@ -115,7 +181,7 @@
             </g><path d="M80 200C106 222 151 231 210 231s104-9 130-31c-3 77-13 101-29 109-24 16-59 19-101 19s-77-3-101-19c-16-8-26-32-29-109Z" fill="url(#pot)"/><path d="M80 200C106 222 151 231 210 231s104-9 130-31" fill="none" stroke="#c1e7fb" stroke-width="8" stroke-linecap="round"/><path d="M91 220q-40-8-43 11t40 19m241-30q40-8 43 11t-40 19" fill="none" stroke="#a6dff8" stroke-width="12" stroke-linecap="round"/><path d="M112 252q8 37 17 46m163-47q-8 37-17 46" stroke="#ffffff" stroke-opacity=".25" stroke-width="8" stroke-linecap="round"/>
             <g class="pot-lid"><ellipse cx="210" cy="194" rx="127" ry="21" fill="#194e73" opacity=".5"/><path d="M91 190q9-47 119-49 110 2 119 49-20 14-119 14T91 190Z" fill="url(#pot)" stroke="#d0f0ff" stroke-width="6"/><path d="M113 184q27-30 97-32m-91 44q93 13 182 0" fill="none" stroke="#effbff" stroke-opacity=".72" stroke-width="3" stroke-linecap="round"/><ellipse cx="210" cy="140" rx="25" ry="8" fill="#194e73" stroke="#c3eaff" stroke-width="3"/><path d="M197 138q0-15 13-15t13 15" fill="url(#pot)" stroke="#c3eaff" stroke-width="3"/></g>
             <g class="steam-svg" fill="none" stroke="#f2fbff" stroke-width="4.5" stroke-linecap="round"><g class="steam-stream steam-stream-one"><path d="M168 167c-11-14 12-25 0-43-7-11 7-23 1-33"/></g><g class="steam-stream steam-stream-two"><path d="M210 164c-12-13 12-25 0-39-9-14 11-26 1-39"/></g><g class="steam-stream steam-stream-three"><path d="M252 169c-11-13 13-23 1-37-9-12 7-25 1-36"/></g><g class="steam-stream steam-stream-four"><path d="M118 191c-8-12 9-20 1-31-7-10 5-18 0-26"/></g><g class="steam-stream steam-stream-five"><path d="M145 178c-7-11 8-18 1-29-6-9 5-16 0-23"/></g><g class="steam-stream steam-stream-six"><path d="M184 164c-8-10 9-18 1-29-6-9 5-15 0-22"/></g><g class="steam-stream steam-stream-seven"><path d="M236 164c-7-10 8-18 0-29-6-9 5-15 0-22"/></g><g class="steam-stream steam-stream-eight"><path d="M275 178c-8-11 9-19 1-30-6-9 5-16 0-23"/></g><g class="steam-stream steam-stream-nine"><path d="M302 191c-7-12 8-20 0-31-6-10 6-18 0-26"/></g><g class="steam-stream steam-stream-ten"><path d="M148 196c-7-10 8-17 1-27-6-8 5-14 0-21"/></g><g class="steam-stream steam-stream-eleven"><path d="M186 194c-8-10 8-17 0-27-6-8 6-14 0-21"/></g><g class="steam-stream steam-stream-twelve"><path d="M228 194c-7-10 7-17 0-27-6-8 5-14 0-21"/></g><g class="steam-stream steam-stream-thirteen"><path d="M267 196c-8-10 8-17 0-27-6-8 6-14 0-21"/></g></g>
-            <g class="mascot"><ellipse cx="210" cy="273" rx="30" ry="25" fill="url(#cream)" stroke="#c98d56" stroke-width="2"/><path d="M184 268q26 10 52 0" fill="none" stroke="#dca875" stroke-width="2"/><ellipse cx="200" cy="271" rx="2.4" ry="3.4" fill="#57371e"/><ellipse cx="220" cy="271" rx="2.4" ry="3.4" fill="#57371e"/><path d="M204 280q6 6 12 0" fill="none" stroke="#a4523e" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="193" cy="278" rx="4" ry="2.5" fill="#ee947c"/><ellipse cx="227" cy="278" rx="4" ry="2.5" fill="#ee947c"/></g>
+            <g class="pot-trim" fill="#ffdf92"></g><g class="mascot"><ellipse cx="210" cy="273" rx="30" ry="25" fill="url(#cream)" stroke="#c98d56" stroke-width="2"/><path d="M184 268q26 10 52 0" fill="none" stroke="#dca875" stroke-width="2"/><ellipse cx="200" cy="271" rx="2.4" ry="3.4" fill="#57371e"/><ellipse cx="220" cy="271" rx="2.4" ry="3.4" fill="#57371e"/><path d="M204 280q6 6 12 0" fill="none" stroke="#a4523e" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="193" cy="278" rx="4" ry="2.5" fill="#ee947c"/><ellipse cx="227" cy="278" rx="4" ry="2.5" fill="#ee947c"/></g>
             <path d="M145 327q65 20 130 0" fill="none" stroke="#1f9deb" stroke-width="5" stroke-linecap="round" opacity=".55"/><path d="M174 342q36 9 72 0" fill="none" stroke="#f5b833" stroke-width="3" stroke-linecap="round" opacity=".8"/>
             </g>
             <g class="second-pot-art" aria-hidden="true"><g class="burner"><ellipse cx="210" cy="314" rx="96" ry="26" fill="#111b29" stroke="#4b4b56" stroke-width="8"/><ellipse cx="210" cy="314" rx="76" ry="15" fill="#252936" stroke="#b67b35" stroke-width="4"/><path d="M143 321q-13 8-17 20m151-20q13 8 17 20m-84-2v14" fill="none" stroke="#292a34" stroke-width="11" stroke-linecap="round"/><g fill="#18354a"><circle cx="153" cy="316" r="3.4"/><circle cx="170" cy="323" r="3.4"/><circle cx="190" cy="327" r="3.4"/><circle cx="210" cy="329" r="3.4"/><circle cx="230" cy="327" r="3.4"/><circle cx="250" cy="323" r="3.4"/><circle cx="267" cy="316" r="3.4"/></g><g class="burner-flame" aria-hidden="true"><path d="M151 322q-5 7 0 11 5-4 0-11Zm19 5q-5 7 0 11 5-4 0-11Zm20 4q-4 6 0 10 4-4 0-10Zm20 1q-4 6 0 10 4-4 0-10Zm20-1q-4 6 0 10 4-4 0-10Zm20-4q-5 7 0 11 5-4 0-11Zm18-5q-5 7 0 11 5-4 0-11Z"/></g></g>
@@ -134,7 +200,7 @@
             </g><path d="M80 200C106 222 151 231 210 231s104-9 130-31c-3 77-13 101-29 109-24 16-59 19-101 19s-77-3-101-19c-16-8-26-32-29-109Z" fill="url(#pot)"/><path d="M80 200C106 222 151 231 210 231s104-9 130-31" fill="none" stroke="#c1e7fb" stroke-width="8" stroke-linecap="round"/><path d="M91 220q-40-8-43 11t40 19m241-30q40-8 43 11t-40 19" fill="none" stroke="#a6dff8" stroke-width="12" stroke-linecap="round"/><path d="M112 252q8 37 17 46m163-47q-8 37-17 46" stroke="#ffffff" stroke-opacity=".25" stroke-width="8" stroke-linecap="round"/>
             <g class="pot-lid"><ellipse cx="210" cy="194" rx="127" ry="21" fill="#194e73" opacity=".5"/><path d="M91 190q9-47 119-49 110 2 119 49-20 14-119 14T91 190Z" fill="url(#pot)" stroke="#d0f0ff" stroke-width="6"/><path d="M113 184q27-30 97-32m-91 44q93 13 182 0" fill="none" stroke="#effbff" stroke-opacity=".72" stroke-width="3" stroke-linecap="round"/><ellipse cx="210" cy="140" rx="25" ry="8" fill="#194e73" stroke="#c3eaff" stroke-width="3"/><path d="M197 138q0-15 13-15t13 15" fill="url(#pot)" stroke="#c3eaff" stroke-width="3"/></g>
             <g class="steam-svg" fill="none" stroke="#f2fbff" stroke-width="4.5" stroke-linecap="round"><g class="steam-stream steam-stream-one"><path d="M168 167c-11-14 12-25 0-43-7-11 7-23 1-33"/></g><g class="steam-stream steam-stream-two"><path d="M210 164c-12-13 12-25 0-39-9-14 11-26 1-39"/></g><g class="steam-stream steam-stream-three"><path d="M252 169c-11-13 13-23 1-37-9-12 7-25 1-36"/></g><g class="steam-stream steam-stream-four"><path d="M118 191c-8-12 9-20 1-31-7-10 5-18 0-26"/></g><g class="steam-stream steam-stream-five"><path d="M145 178c-7-11 8-18 1-29-6-9 5-16 0-23"/></g><g class="steam-stream steam-stream-six"><path d="M184 164c-8-10 9-18 1-29-6-9 5-15 0-22"/></g><g class="steam-stream steam-stream-seven"><path d="M236 164c-7-10 8-18 0-29-6-9 5-15 0-22"/></g><g class="steam-stream steam-stream-eight"><path d="M275 178c-8-11 9-19 1-30-6-9 5-16 0-23"/></g><g class="steam-stream steam-stream-nine"><path d="M302 191c-7-12 8-20 0-31-6-10 6-18 0-26"/></g><g class="steam-stream steam-stream-ten"><path d="M148 196c-7-10 8-17 1-27-6-8 5-14 0-21"/></g><g class="steam-stream steam-stream-eleven"><path d="M186 194c-8-10 8-17 0-27-6-8 6-14 0-21"/></g><g class="steam-stream steam-stream-twelve"><path d="M228 194c-7-10 7-17 0-27-6-8 5-14 0-21"/></g><g class="steam-stream steam-stream-thirteen"><path d="M267 196c-8-10 8-17 0-27-6-8 6-14 0-21"/></g></g>
-            <g class="mascot"><ellipse cx="210" cy="273" rx="30" ry="25" fill="url(#cream)" stroke="#c98d56" stroke-width="2"/><path d="M184 268q26 10 52 0" fill="none" stroke="#dca875" stroke-width="2"/><ellipse cx="200" cy="271" rx="2.4" ry="3.4" fill="#57371e"/><ellipse cx="220" cy="271" rx="2.4" ry="3.4" fill="#57371e"/><path d="M204 280q6 6 12 0" fill="none" stroke="#a4523e" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="193" cy="278" rx="4" ry="2.5" fill="#ee947c"/><ellipse cx="227" cy="278" rx="4" ry="2.5" fill="#ee947c"/></g>
+            <g class="pot-trim" fill="#ffdf92"></g><g class="mascot"><ellipse cx="210" cy="273" rx="30" ry="25" fill="url(#cream)" stroke="#c98d56" stroke-width="2"/><path d="M184 268q26 10 52 0" fill="none" stroke="#dca875" stroke-width="2"/><ellipse cx="200" cy="271" rx="2.4" ry="3.4" fill="#57371e"/><ellipse cx="220" cy="271" rx="2.4" ry="3.4" fill="#57371e"/><path d="M204 280q6 6 12 0" fill="none" stroke="#a4523e" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="193" cy="278" rx="4" ry="2.5" fill="#ee947c"/><ellipse cx="227" cy="278" rx="4" ry="2.5" fill="#ee947c"/></g>
             <path d="M145 327q65 20 130 0" fill="none" stroke="#1f9deb" stroke-width="5" stroke-linecap="round" opacity=".55"/><path d="M174 342q36 9 72 0" fill="none" stroke="#f5b833" stroke-width="3" stroke-linecap="round" opacity=".8"/>
             </g>
             <g class="decor-herbs" filter="url(#decorShadow)"><!-- A single shaded flower planter, kept clear of the pot -->
@@ -184,11 +250,16 @@
         <div class="streak-reward-box">
           <div class="streak-reward-heading"><span id="streakRewardLabel">TODAY'S REWARD</span><strong id="streakTodayReward">+1</strong></div>
           <p id="streakRewardMessage" aria-live="polite">Your daily reward is ready.</p>
+          <ol id="rewardWeek" aria-label="Seven days of streak rewards"></ol>
           <div class="streak-after-claim"><span id="streakNextReward" hidden>Next reward: +2 dumplings</span><div id="streakCountdownWrap" hidden><small>Next reward in</small><strong id="streakCountdown">00:00</strong></div></div>
           <button class="streak-claim-button" id="claimStreakButton" type="button">Claim reward</button>
         </div>
       </section>
-      <h2 id="dailySummary"></h2>
+      <div class="daily-overview">
+        <h2 id="dailySummary"></h2>
+        <progress id="dailyMeter" aria-labelledby="dailySummary"></progress>
+        <strong id="dailyReady"></strong>
+      </div>
       <div class="task-list" id="taskList"></div>
       <p class="fine-print">Daily tasks reset at 00:00 UTC.</p>
       </div>
@@ -224,8 +295,8 @@
       <div class="arcade-frost" id="arcadeFrost" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>
     </section>
     <section class="screen" id="screen-leaders" data-screen="leaders"><div class="page-heading"><span class="overline">THE COZIEST KITCHENS</span><h1>Kitchen <em>leaders</em></h1></div><article class="leader-card"><div class="leader-medal">✦</div><div><small>YOUR TOTAL SCORE</small><strong id="leaderScore">0 points</strong></div><span class="local-tag">YOU</span></article><div class="empty-state"><div class="empty-pot"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M19 38h62l-5 44H24zM14 41h72M29 31q-8-9 1-17m20 17q-8-9 1-17m19 17q-8-9 1-17"/><ellipse cx="50" cy="39" rx="31" ry="9"/></svg></div><h2>Global rankings aren’t live yet</h2><p>Your score grows with every batch. Spending dumplings on upgrades won’t lower it.</p><button class="section-link" type="button" id="viewProgress">View my progress →</button></div></section>
-    <section class="screen" id="screen-profile" data-screen="profile"><div class="page-heading"><span class="overline">YOUR KITCHEN JOURNEY</span><h1>Player <em>profile</em></h1></div><article class="profile-card"><div class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><path d="M22 55c2-22 13-35 28-35s26 13 28 35c-6 13-16 19-28 19S28 68 22 55Z"/><path d="M24 53q26 10 52 0"/><ellipse cx="41" cy="52" rx="2" ry="3"/><ellipse cx="59" cy="52" rx="2" ry="3"/><path d="M45 61q5 5 10 0"/></svg></div><h2 id="playerName">Little Chef</h2><span class="profile-caption" id="accountStatus">LOCAL DEMO · THIS DEVICE</span><div class="profile-stats"><div><small>TOTAL SCORE</small><b id="profileScore">0</b></div><div><small>PLAYER LEVEL</small><b id="profileKitchenLevel">1</b></div><div><small>UPGRADE ITEMS</small><b id="profileUpgradeCount">0</b></div></div><div class="level-summary"><span id="profileGoal"></span><progress id="profileProgress" aria-labelledby="profileGoal"></progress></div><small class="joined-date">Playing since <span id="joinedDate">Today</span></small></article><section class="profile-detail-grid" aria-label="Player statistics"><article class="profile-detail-card"><small>COLLECTED BATCHES</small><strong id="profileCollectedBatches">0</strong><span>Finished batches collected</span></article><article class="profile-detail-card"><small>VISIT STREAK</small><strong><span id="profileCurrentStreak">0</span> <small>current</small></strong><span><b id="profileBestStreak">0</b> best days</span></article><article class="profile-detail-card"><small>INVITED FRIENDS</small><strong id="profileInvitedFriends">—</strong><span id="profileInvitedFriendsNote">Open Tasks to load invite stats</span></article><article class="profile-detail-card"><small>ACHIEVEMENTS</small><strong><span id="profileAchievementsCount">0</span><small> / 25</small></strong><span><b id="profileAchievementClaimsCount">0</b> rewards claimed</span></article></section><section class="achievement-section"><div class="page-heading"><span class="overline">MILESTONES</span><h2>Achievements</h2><p>Unlock milestones and claim each dumpling reward once.</p></div><div id="achievementList" class="achievement-list"></div></section></section>
+    <section class="screen" id="screen-profile" data-screen="profile"><div class="page-heading"><span class="overline">YOUR KITCHEN JOURNEY</span><h1>Player <em>profile</em></h1></div><article class="profile-card"><div class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><path d="M22 55c2-22 13-35 28-35s26 13 28 35c-6 13-16 19-28 19S28 68 22 55Z"/><path d="M24 53q26 10 52 0"/><ellipse cx="41" cy="52" rx="2" ry="3"/><ellipse cx="59" cy="52" rx="2" ry="3"/><path d="M45 61q5 5 10 0"/></svg></div><h2 id="playerName">Little Chef</h2><span class="profile-caption" id="accountStatus">LOCAL DEMO · THIS DEVICE</span><div class="profile-stats"><div><small>TOTAL SCORE</small><b id="profileScore">0</b></div><div><small>PLAYER LEVEL</small><b id="profileKitchenLevel">1</b></div><div><small>UPGRADE ITEMS</small><b id="profileUpgradeCount">0</b></div></div><div class="level-summary"><span id="profileGoal"></span><progress id="profileProgress" aria-labelledby="profileGoal"></progress></div><small class="joined-date">Playing since <span id="joinedDate">Today</span></small></article><article id="kitchenJourney"></article><section class="profile-detail-grid" aria-label="Player statistics"><article class="profile-detail-card"><small>COLLECTED BATCHES</small><strong id="profileCollectedBatches">0</strong><span>Finished batches collected</span></article><article class="profile-detail-card"><small>VISIT STREAK</small><strong><span id="profileCurrentStreak">0</span> <small>current</small></strong><span><b id="profileBestStreak">0</b> best days</span></article><article class="profile-detail-card"><small>INVITED FRIENDS</small><strong id="profileInvitedFriends">—</strong><span id="profileInvitedFriendsNote">Open Tasks to load invite stats</span></article><article class="profile-detail-card"><small>ACHIEVEMENTS</small><strong><span id="profileAchievementsCount">0</span><small> / 25</small></strong><span><b id="profileAchievementClaimsCount">0</b> rewards claimed</span></article></section><section class="achievement-section"><div class="page-heading"><span class="overline">MILESTONES</span><h2>Achievements</h2><p>Unlock milestones and claim each dumpling reward once.</p></div><div id="achievementList" class="achievement-list"></div></section></section>
 
     <nav class="bottom-nav" aria-label="Main navigation"><button class="nav-item selected" aria-current="page" data-tab="kitchen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Kitchen</span></button><button class="nav-item" data-tab="upgrades" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 13h6l-1 9 9-12h-6z"/></svg><span>Upgrades</span></button><button class="nav-item" data-tab="tasks" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 2h6v4H9zM9 11h6m-6 4h6"/></svg><span>Tasks</span><i class="nav-dot" id="taskDot"></i></button><button class="nav-item" data-tab="leaders" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l2 4-2 5h-8L6 8zM8 13l-1 8h10l-1-8M6 7H3v2q0 4 4 4m11-6h3v2q0 4-4 4"/></svg><span>Leaders</span></button><button class="nav-item" data-tab="profile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></button></nav>
-  </main><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="game-rules.js?v=delft-3"></script><script src="i18n.js?v=english-only-2"></script><script src="touch-gesture-guard.js?v=zoom-lock-1"></script><script src="app.js?v=kitchen-loading-1"></script>
+  </main><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="game-rules.js?v=arcade-full-1"></script><script src="i18n.js?v=english-only-2"></script><script src="app.js?v=arcade-full-1"></script>
 </body></html>

@@ -80,17 +80,17 @@ test('stove and equipped gear reduce the base time by at most half', () => {
 test('all ten upgrade levels use the approved prices and exact category totals', () => {
   const expected = {
     'good-stove': [15,25,40,60,90,130,180,250,350,500],
-    'large-pot': [75,125,200,300,450,650,900,1200,1550,2000],
-    'grandma-recipe': [100,150,250,400,600,900,1250,1750,2300,3000]
+    'large-pot': [75,125,200,300,375,475,600,750,925,1150],
+    'grandma-recipe': [100,150,250,400,500,625,775,950,1150,1400]
   };
-  const expectedTotals = { 'good-stove': 1640, 'large-pot': 7450, 'grandma-recipe': 10700 };
+  const expectedTotals = { 'good-stove': 1640, 'large-pot': 4975, 'grandma-recipe': 6300 };
   for (const [id, prices] of Object.entries(expected)) {
     const definition = rules.UPGRADE_DEFINITIONS.find(item => item.id === id);
     assert.equal(definition.maxLevel, 10);
     assert.deepEqual(Array.from({ length: definition.maxLevel }, (_, level) => rules.upgradeCost(definition, level)), prices);
     assert.equal(prices.reduce((sum, price) => sum + price, 0), expectedTotals[id]);
   }
-  const sql = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'supabase/migrations/20261029000000_server_economy.sql'), 'utf8');
+  const sql = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'supabase/migrations/20261215020000_upgrade_prices.sql'), 'utf8');
   for (const [id, prices] of Object.entries(expected)) {
     const escapedId = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const match = sql.match(new RegExp(`WHEN '${escapedId}' THEN \\(ARRAY\\[([^\\]]+)\\]::bigint\\[\\]\\)\\[v_level \\+ 1\\]`));

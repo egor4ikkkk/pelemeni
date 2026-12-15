@@ -749,25 +749,17 @@
     const task = state.dailyTasks[id];
     if (task) task.progress = Math.min(1_000_000, safeInt(task.progress) + amount);
   }
-  function kitchenUpgradeIcon(id) {
-    const icons = {
-      'good-stove': '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 22h32v19H8z" fill="#3985bb" stroke="#bdeaff"/><path d="M12 27h24M14 34h20" fill="none" stroke="#d2f0ff" stroke-width="1.5"/><ellipse cx="24" cy="18" rx="10" ry="6" fill="#18334d" stroke="#f1c779"/><ellipse cx="24" cy="18" rx="5" ry="2.5" fill="none" stroke="#ffcf79" stroke-width="1.5"/><path d="M24 12c-4-4 3-5 0-9 6 4 3 7 0 9Z" fill="#ff9d45" stroke="#ffd17a" stroke-width="1.2" stroke-linejoin="round"/></svg>',
-      'large-pot': '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 18h24l-2 23H14z" fill="#3985bb" stroke="#d2f0ff"/><path d="M10 18h28M15 15h18" fill="none" stroke="#f1c779" stroke-width="2.4" stroke-linecap="round"/><path d="M12 25H7v7h6m23-7h5v7h-6" fill="none" stroke="#d2f0ff" stroke-width="2.5" stroke-linejoin="round"/><path d="M17 18q1-6 7-6t7 6" fill="#fff1cf" stroke="#f1c779" stroke-width="1.6"/><path d="M20 14q4-3 8 0" fill="none" stroke="#fff" stroke-width="1.3"/></svg>',
-      'grandma-recipe': '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 11q9-4 17 2 8-6 17-2v27q-10-3-17 3-7-6-17-3z" fill="#f3d59a" stroke="#fff0c7"/><path d="M24 13v26M12 17q5-2 9 1m-9 5q5-2 9 1m14-7q-4-2-8 1m8 5q-4-2-8 1" fill="none" stroke="#a66e3e" stroke-width="1.8" stroke-linecap="round"/><path d="M32 5c-3-3-7 1-4 4l4 4 4-4c3-3-1-7-4-4Z" fill="#d98a87" stroke="#f8cbc0" stroke-width="1.2"/></svg>'
-    };
-    return icons[id] || '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16"/><path d="M24 13v22M13 24h22"/></svg>';
-  }
-  function legacyUpgradeIcon(id) {
-    const icons = {
-      'herb-pot': '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 26h18l-2 16H17z" fill="#c9824b" stroke="#f1c779"/><path d="M24 27V13m0 8-8-7m8 10 8-9" fill="none" stroke="#55bb75"/><circle cx="24" cy="11" r="4" fill="#d8a7f0" stroke="#f1c779"/><path d="M15 14c-4-2-5-6-2-8 4 0 7 3 7 7m12 0c0-4 3-7 7-7 2 3 1 7-3 9" fill="#77cf88" stroke="#a9e2aa" stroke-width="1.6"/></svg>',
-      'blue-tile': '<svg viewBox="0 0 48 48" aria-hidden="true"><use href="#delftPanel" width="48" height="48"/></svg>',
-      'wooden-spoon': '<svg viewBox="0 0 48 48" aria-hidden="true"><use href="#carvedSpoon" x="15" width="18" height="48" transform="rotate(-38 24 24)"/></svg>',
-      'second-pot': '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 22h36v19H6z" fill="#3985bb" stroke="#bdeaff"/><path d="M10 27h28M12 34h24" fill="none" stroke="#d2f0ff" stroke-width="1.5"/><ellipse cx="15" cy="18" rx="8" ry="5" fill="#18334d" stroke="#f1c779"/><ellipse cx="33" cy="18" rx="8" ry="5" fill="#18334d" stroke="#f1c779"/><ellipse cx="15" cy="18" rx="4" ry="2" fill="none" stroke="#ffcf79" stroke-width="1.4"/><ellipse cx="33" cy="18" rx="4" ry="2" fill="none" stroke="#ffcf79" stroke-width="1.4"/><path d="M15 12c-4-4 3-5 0-9 6 4 3 7 0 9Zm18 0c-4-4 3-5 0-9 6 4 3 7 0 9Z" fill="#ff9d45" stroke="#ffd17a" stroke-width="1.2" stroke-linejoin="round"/></svg>'
-    };
-    return icons[id] || '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16"/><path d="M24 13v22M13 24h22"/></svg>';
+  function upgradeIcon(id) {
+    return `<svg viewBox="0 0 64 64" aria-hidden="true"><use href="#upgrade-${id}" width="64" height="64"/></svg>`;
   }
   function renderLevelledUpgrades() {
     const container = $('upgradeList');
+    const bonus = rules.decorationBonus(state.equipped);
+    const yieldLabel = levels => {
+      const { min, max } = rules.batchDumplingRange(levels, bonus);
+      return `${min}–${max}`;
+    };
+    const currentYield = yieldLabel(state.upgradeLevels);
     const cards = rules.UPGRADE_DEFINITIONS.map(item => {
       const level = state.upgradeLevels[item.id] || 0;
       const maxed = level >= item.maxLevel;
@@ -777,13 +769,14 @@
       const currentDuration = cookDurationMs();
       const nextLevels = { ...state.upgradeLevels, [item.id]: Math.min(item.maxLevel, level + 1) };
       const nextDuration = isStove ? rules.cookDuration(nextLevels, state.equipped) : null;
+      const forecast = maxed || isStove ? '' : `<div class="yield-preview">Dumplings per batch <strong>${currentYield} → ${yieldLabel(nextLevels)}</strong></div>`;
       const currentEffect = isStove
         ? formatCookDurationLabel(currentDuration)
         : level === 0 ? 'Not active' : item.effect(level);
       const nextEffect = maxed ? 'Maximum reached' : isStove
         ? formatCookDurationLabel(nextDuration) : item.effect(level + 1);
       const price = maxed ? '' : `<small class="upgrade-price"><span>COST</span>${dumplingIconMarkup('upgrade-price-icon')} <b>${cost}</b></small>${enough ? '' : `<small class="upgrade-shortfall">Need ${cost - state.balance} more</small>`}`;
-      return `<article class="upgrade-card level-card ${maxed ? 'maxed' : enough ? 'can-buy' : 'cannot-buy'}" data-upgrade-id="${item.id}"><div class="upgrade-art level-upgrade-art">${kitchenUpgradeIcon(item.id)}</div><div class="upgrade-copy"><div class="upgrade-title-row"><h2>${item.name}</h2><span class="level-pill">Lv. ${level}/${item.maxLevel}</span></div><div class="upgrade-level-track" role="progressbar" aria-label="${item.name} level" aria-valuemin="0" aria-valuemax="${item.maxLevel}" aria-valuenow="${level}"><span style="width:${level / item.maxLevel * 100}%"></span></div><div class="upgrade-effect-pair ${isStove ? 'stove-effect-pair' : ''}"><div><small>NOW</small><b>${currentEffect}</b></div><div class="next-effect"><small>${maxed ? 'STATUS' : `NEXT · LV. ${level + 1}`}</small><b>${nextEffect}</b></div></div></div><div class="upgrade-purchase"><button class="upgrade-button" data-level-upgrade="${item.id}" type="button" aria-label="${maxed ? `${item.name}, maximum level` : `Upgrade ${item.name}`}" ${maxed || !enough ? 'disabled' : ''}>${maxed ? 'MAX' : 'Upgrade'}</button>${price}</div></article>`;
+      return `<article class="upgrade-card level-card ${maxed ? 'maxed' : enough ? 'can-buy' : 'cannot-buy'}" data-upgrade-id="${item.id}"><div class="upgrade-art level-upgrade-art">${upgradeIcon(item.id)}</div><div class="upgrade-copy"><div class="upgrade-title-row"><h2>${item.name}</h2><span class="level-pill">Lv. ${level}/${item.maxLevel}</span></div><div class="upgrade-level-track" style="--levels:${item.maxLevel}" role="progressbar" aria-label="${item.name} level" aria-valuemin="0" aria-valuemax="${item.maxLevel}" aria-valuenow="${level}"><span style="width:${level / item.maxLevel * 100}%"></span></div><div class="upgrade-effect-pair ${isStove ? 'stove-effect-pair' : ''}"><div><small>NOW</small><b>${currentEffect}</b></div><div class="next-effect"><small>${maxed ? 'STATUS' : `NEXT · LV. ${level + 1}`}</small><b>${nextEffect}</b></div></div>${forecast}</div><div class="upgrade-purchase"><button class="upgrade-button" data-level-upgrade="${item.id}" type="button" aria-label="${maxed ? `${item.name}, maximum level` : `Upgrade ${item.name}`}" ${maxed || !enough ? 'disabled' : ''}>${maxed ? 'MAX' : 'Upgrade'}</button>${price}</div></article>`;
     }).join('');
     const legacyItems = rules.DECORATION_DEFINITIONS;
     const legacy = legacyItems.map(item => {
@@ -793,7 +786,7 @@
       const actionLabel = owned ? equipped ? 'REMOVE' : 'EQUIP' : 'Get';
       const price = owned ? `<small class="upgrade-owned-state ${equipped ? 'is-equipped' : ''}">${equipped ? 'Equipped' : 'In your kitchen'}</small>`
         : `<small class="upgrade-price"><span>COST</span>${dumplingIconMarkup('upgrade-price-icon')} <b>${item.cost}</b></small>${enough ? '' : `<small class="upgrade-shortfall">Need ${item.cost - state.balance} more</small>`}`;
-      return `<article class="upgrade-card legacy-card ${equipped ? 'equipped' : ''} ${!owned && enough ? 'can-buy' : ''}"><div class="upgrade-art decor-upgrade-art decor-icon-${item.id}">${legacyUpgradeIcon(item.id)}</div><div class="upgrade-copy"><div class="upgrade-title-row"><h2>${item.name}</h2></div><p>${item.description}</p><small class="upgrade-effect">${item.effect}</small></div><div class="upgrade-purchase"><button class="upgrade-button" data-upgrade="${item.id}" type="button" aria-label="${owned ? actionLabel + ' ' + item.name : `Get ${item.name}`}" ${!owned && !enough ? 'disabled' : ''}>${actionLabel}</button>${price}</div></article>`;
+      return `<article class="upgrade-card legacy-card ${equipped ? 'equipped' : ''} ${!owned && enough ? 'can-buy' : ''}"><div class="upgrade-art decor-upgrade-art decor-icon-${item.id}">${upgradeIcon(item.id)}</div><div class="upgrade-copy"><div class="upgrade-title-row"><h2>${item.name}</h2></div><p>${item.description}</p><small class="upgrade-effect">${item.effect}</small></div><div class="upgrade-purchase"><button class="upgrade-button" data-upgrade="${item.id}" type="button" aria-label="${owned ? actionLabel + ' ' + item.name : `Get ${item.name}`}" ${!owned && !enough ? 'disabled' : ''}>${actionLabel}</button>${price}</div></article>`;
     }).join('');
     const ownedExtras = legacyItems.filter(item => state.upgrades.includes(item.id)).length;
     const showGear = document.querySelector('[aria-controls="gear"]').getAttribute('aria-pressed') === 'true';
@@ -816,6 +809,17 @@
     const todayReward = rules.streakRewardAmount(state.streakCurrent);
     const ticketsToday = 1 + Math.floor(state.streakCurrent / 10);
     const nextReward = rules.streakRewardAmount(state.streakCurrent + 1);
+    const streakDay = Math.max(1, state.streakCurrent);
+    const weekStart = streakDay - (streakDay - 1) % 7;
+    $('rewardWeek').innerHTML = Array.from({ length: 7 }, (_, offset) => {
+      const day = weekStart + offset;
+      const date = new Date(`${today}T00:00:00Z`);
+      date.setUTCDate(date.getUTCDate() + day - streakDay);
+      const collected = state.streakRewardClaims.includes(rules.streakClaimKey(date.toISOString().slice(0, 10)));
+      const label = day === streakDay ? 'Today' : `Day ${day}`;
+      const amount = rules.streakRewardAmount(day);
+      return `<li ${day === streakDay ? 'aria-current="date"' : ''} aria-label="${label}: ${amount} dumplings${collected ? ', collected' : ''}"><span>${label}</span>${collected ? '<b>✓</b>' : dumplingIconMarkup('week-icon')}<strong>+${amount}</strong></li>`;
+    }).join('');
     $('streakCurrentDays').textContent = state.streakCurrent.toLocaleString('en-US');
     $('streakBestDays').textContent = `Best streak: ${state.streakBest} ${state.streakBest === 1 ? 'day' : 'days'}`;
     $('streakTodayReward').innerHTML = `+${todayReward} ${dumplingIconMarkup('reward-dumpling-icon')} · ${ticketsToday} ${ticketIconMarkup('reward-ticket-icon')}`;
@@ -834,6 +838,12 @@
     const tasks = dailyTaskSet();
     const finished = tasks.filter(task => task.claimed || task.progress >= task.goal).length;
     $('dailySummary').textContent = `Today · ${finished} of ${tasks.length} complete`;
+    const available = tasks.filter(task => rules.taskClaimAllowed(task) && !task.auto);
+    $('dailyReady').textContent = available.length
+      ? `${available.reduce((total, task) => total + task.reward, 0)} dumplings ready to collect`
+      : finished === tasks.length ? 'All daily rewards collected' : `${tasks.length - finished} remaining`;
+    $('dailyMeter').max = tasks.length;
+    $('dailyMeter').value = finished;
     const priority = task => task.claimed ? 2 : task.progress >= task.goal ? 0 : 1;
     tasks.sort((first, second) => priority(first) - priority(second));
     const nextLevel = Array.from({ length: 9 }, (_, index) => index + 2).find(level => !state.levelClaims.includes(level));
@@ -844,9 +854,12 @@
     $('taskList').innerHTML = tasks.map(task => {
       const complete = task.progress >= task.goal;
       const label = task.claimed ? task.auto ? 'Added today' : 'Collected' : complete ? 'Collect reward' : 'In progress';
-      const progressPercent = Math.min(100, task.progress / task.goal * 100);
-      const progressLabel = task.levelTask ? `${task.progress.toLocaleString('en-US')} / ${task.goal.toLocaleString('en-US')} total score` : complete ? task.claimed ? 'Reward collected' : 'Complete · reward ready' : `${task.progress.toLocaleString('en-US')} / ${task.goal.toLocaleString('en-US')}`;
-      return `<article class="task-card ${task.claimed || complete ? 'task-complete' : ''}"><div class="task-icon" aria-hidden="true">${taskIllustration(task)}</div><div class="task-copy"><span class="task-tag">${task.levelTask ? 'LEVEL MILESTONE' : 'DAILY'}</span><h2>${task.title}</h2><p>${task.description}</p><div class="task-progress" role="progressbar" aria-label="${task.title}" aria-valuemin="0" aria-valuemax="${task.goal}" aria-valuenow="${Math.min(task.progress, task.goal)}"><span style="width:${progressPercent}%"></span></div><small>${progressLabel}</small></div><div class="task-reward"><b>${task.auto ? 'AUTO' : `+${task.reward}`}</b><small>${task.auto ? 'visit' : 'dumplings'}</small><button class="task-claim" type="button" data-claim-task="${task.id}" ${task.claimed || !complete || task.auto ? 'disabled' : ''}>${label}</button></div></article>`;
+      const practice = task.id === 'upgrade' && !complete;
+      const shownGoal = practice ? 2 : task.goal;
+      const shownProgress = Math.min(practice ? rules.dailyTaskProgress('collect-two', state.dailyTaskVariant, state.dailyTasks) : task.progress, shownGoal);
+      const progressPercent = shownProgress / shownGoal * 100;
+      const progressLabel = practice ? `${shownProgress} / 2 batches` : task.levelTask ? `${task.progress.toLocaleString('en-US')} / ${task.goal.toLocaleString('en-US')} total score` : complete ? task.claimed ? 'Reward collected' : 'Complete · reward ready' : `${task.progress.toLocaleString('en-US')} / ${task.goal.toLocaleString('en-US')}`;
+      return `<article class="task-card ${task.claimed || complete ? 'task-complete' : ''}"><div class="task-icon" aria-hidden="true">${taskIllustration(task)}</div><div class="task-copy"><span class="task-tag">${task.levelTask ? 'LEVEL MILESTONE' : 'DAILY'}</span><h2>${task.title}</h2><p>${task.description}</p><div class="task-progress" role="progressbar" aria-label="${task.title}" aria-valuemin="0" aria-valuemax="${shownGoal}" aria-valuenow="${shownProgress}"><span style="width:${progressPercent}%"></span></div><small>${progressLabel}</small></div><div class="task-reward"><b>${task.auto ? 'AUTO' : `+${task.reward}`}</b><small>${task.auto ? 'visit' : 'dumplings'}</small><button class="task-claim" type="button" data-claim-task="${task.id}" ${task.claimed || !complete || task.auto ? 'disabled' : ''}>${label}</button></div></article>`;
     }).join('');
     $('taskDot').hidden = !canClaimToday && !tasks.some(task => task.progress >= task.goal && !task.claimed && !task.auto);
     setTicketBalance(ticketBalance);
@@ -934,7 +947,9 @@
       if (!frozen && now - arcade.lastSpawn > 460) { arcade.lastSpawn = now; const roll = Math.random(); arcade.objects.push({ x: Math.random() * (w - 30) + 15, y: -18, type: roll < .86 ? 'dumpling' : roll < .95 ? 'bomb' : 'ice', speed: 90 + Math.random() * 85, spin: Math.random() * 6, drift: (Math.random() - .5) * 28 }); }
       arcade.lastTime = now;
       if (!frozen) arcade.objects = arcade.objects.filter(item => {
-        item.y += item.speed * dt; item.x += item.drift * dt; item.spin += dt * .7;
+        item.y += item.speed * dt;
+        item.x = Math.max(20, Math.min(w - 20, item.x + item.drift * dt));
+        item.spin += dt * .7;
         return item.y < h + 24;
       });
       if (remaining <= 0) { finishArcade(); return; }
@@ -1081,9 +1096,26 @@
     requestAnimationFrame(() => scoreElement.classList.add('score-pop'));
     setTimeout(() => scoreElement.classList.remove('score-pop'), 300);
   }
+  let arcadeFullscreen = null;
+  function enterArcadeFullscreen() {
+    if (telegramWebApp?.initData && telegramWebApp.isVersionAtLeast?.('8.0')) {
+      if (!telegramWebApp.isFullscreen) {
+        telegramWebApp.requestFullscreen();
+        arcadeFullscreen = 'telegram';
+      }
+    } else if (document.fullscreenEnabled && !document.fullscreenElement) {
+      const screen = $('screen-arcade');
+      screen.requestFullscreen().then(() => {
+        if (!screen.classList.contains('active') && document.fullscreenElement === screen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }).catch(() => {});
+    }
+  }
   function showArcadeScreen() {
     document.querySelectorAll('.screen').forEach(screen => screen.classList.toggle('active', screen.dataset.screen === 'arcade'));
     document.body.classList.add('arcade-open');
+    enterArcadeFullscreen();
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (!arcade.running && arcade.sessionId == null) resetArcadeToReady();
     if (!arcade.running) drawArcade(performance.now());
@@ -1101,6 +1133,9 @@
     $('arcadeAgainButton').disabled = false;
   }
   function returnToTasks() {
+    if (arcadeFullscreen === 'telegram' && telegramWebApp.isFullscreen) telegramWebApp.exitFullscreen();
+    arcadeFullscreen = null;
+    if (document.fullscreenElement === $('screen-arcade')) document.exitFullscreen().catch(() => {});
     document.querySelectorAll('.screen').forEach(screen => screen.classList.toggle('active', screen.dataset.screen === 'tasks'));
     document.body.classList.remove('arcade-open');
     window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -1161,7 +1196,7 @@
       }).join('');
       const unlockedCount = group.ids.filter(id => state.achievements.includes(id)).length;
       const readyLabel = claimable ? ` · ${claimable} reward${claimable === 1 ? '' : 's'} ready` : '';
-      return `<details class="achievement-group" data-group-id="${groupId}" ${open ? 'open' : ''}><summary class="achievement-group-heading" aria-expanded="${open}" aria-controls="achievement-group-panel-${groupId}"><span class="achievement-group-title">${group.title}</span><span class="achievement-group-meta">${unlockedCount}/${group.ids.length} unlocked${readyLabel}</span><span class="achievement-group-chevron" aria-hidden="true">⌄</span></summary><div class="achievement-group-cards" id="achievement-group-panel-${groupId}">${cards}</div></details>`;
+      return `<details class="achievement-group" data-group-id="${groupId}" ${open ? 'open' : ''}><summary class="achievement-group-heading" aria-expanded="${open}" aria-controls="achievement-group-panel-${groupId}"><span class="achievement-group-title">${group.title}<span class="collection-track" aria-hidden="true"><i style="width:${100 * unlockedCount / group.ids.length}%"></i></span></span><span class="achievement-group-meta">${unlockedCount}/${group.ids.length} unlocked${readyLabel}</span><span class="achievement-group-chevron" aria-hidden="true">⌄</span></summary><div class="achievement-group-cards" id="achievement-group-panel-${groupId}">${cards}</div></details>`;
     }).join('');
     list.querySelectorAll('.achievement-group').forEach(group => {
       const summary = group.querySelector('.achievement-group-heading');
@@ -1264,7 +1299,29 @@
     $('profileProgress').value = fraction;
     $('levelLink').setAttribute('aria-label', `${label}. View tasks and rewards`);
   }
+  function renderKitchenJourney() {
+    const level = rules.kitchenLevel(state.upgradeLevels);
+    const stove = state.upgradeLevels['good-stove'] || 0;
+    const pot = state.upgradeLevels['large-pot'] || 0;
+    const recipe = state.upgradeLevels['grandma-recipe'] || 0;
+    const burner = document.querySelector('.main-pot .burner');
+    burner.style.setProperty('--metal', `hsl(${24 + stove * 2} ${30 + stove * 6}% ${30 + stove * 4}%)`);
+    burner.classList.toggle('upgraded', stove > 0);
+    const studs = Array.from({ length: pot }, (_, index) => {
+      const distance = 42 + Math.floor(index / 2) * 13;
+      const position = 210 + (index % 2 ? distance : -distance);
+      return `<path transform="translate(${position} ${304 - distance * distance / 700})" d="M0 -5 4 0 0 5 -4 0Z"/>`;
+    });
+    const trim = `${pot ? '<path d="M111 280Q210 310 309 280" fill="none" stroke="#ffe2a0" stroke-width="3"/>' : ''}${studs.join('')}${recipe ? `<path d="M183 245l-5-21 19 10 13-17 13 17 19-10-5 21Z" opacity="${.5 + recipe / 20}" fill="#ffc863" stroke="#ffebac" stroke-width="3"/>` : ''}`;
+    document.querySelectorAll('.pot-trim').forEach(element => { element.innerHTML = trim; });
+    const total = totalUpgradeLevels();
+    const max = rules.UPGRADE_DEFINITIONS.reduce((sum, item) => sum + item.maxLevel, 0);
+    $('kitchenJourney').innerHTML = `<header>Kitchen level ${level}<small>${total}/${max} upgrades</small></header>
+      <div>${rules.UPGRADE_DEFINITIONS.map(item => `<span>${upgradeIcon(item.id)}<b>${state.upgradeLevels[item.id] || 0}/${item.maxLevel}</b></span>`).join('')}</div>
+      <small>${total === max ? 'Fully upgraded' : total % 2 ? '1 upgrade to the next level' : '2 upgrades to the next level'}</small>`;
+  }
   function render() {
+    renderKitchenJourney();
     const range = rules.batchDumplingRange(state.upgradeLevels, rules.decorationBonus(state.equipped));
     const duration = cookDurationMs();
     $('nextCookTime').textContent = formatCookDurationLabel(duration);
@@ -1367,7 +1424,14 @@
     scheduleAchievementNotice(unlocked);
     return true;
   }
+  function confirmPurchase(id, message) {
+    toast(message);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const art = document.querySelector(`[data-upgrade-id="${id}"] .upgrade-art, .decor-icon-${id}`);
+    art?.animate?.([{ transform: 'scale(.94)' }, { transform: 'scale(1.06)', filter: 'brightness(1.45)' }, { transform: 'scale(1)' }], { duration: 340, easing: 'ease-out' });
+  }
   function playDumplingCollection(pot) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const potArt = $('kitchenArt').querySelector(pot === 1 ? '.main-pot' : '.second-pot-art');
     const dumplings = potArt?.querySelector('.dumplings');
     if (!dumplings) return;
@@ -1378,6 +1442,18 @@
     effect.style.visibility = 'visible';
     potArt.append(effect);
     setTimeout(() => effect.remove(), 560);
+    const start = potArt.getBoundingClientRect();
+    const end = $('balance').getBoundingClientRect();
+    if (!start.width || !end.width || !Element.prototype.animate) return;
+    const token = document.createElement('span');
+    token.className = 'collection-token';
+    token.innerHTML = dumplingIconMarkup('week-icon');
+    document.body.append(token);
+    const flight = token.animate([
+      { transform: `translate(${start.left + start.width / 2}px,${start.top + start.height / 2}px)` },
+      { transform: `translate(${end.left}px,${end.top}px) scale(.5)`, opacity: 0 }
+    ], { duration: 480, easing: 'cubic-bezier(.3,0,.4,1)' });
+    flight.onfinish = flight.oncancel = () => token.remove();
   }
   function usePot(pot) {
     const batch = batchForPot(pot);
@@ -1400,7 +1476,7 @@
       if (!definition) return;
       if (serverEconomyEnabled) {
         runEconomyCommand('purchase_upgrade', { upgradeId: definition.id }).then(result => {
-          if (result?.operation?.status === 'applied') toast(`${definition.name} upgraded to level ${result.operation.result.level}.`);
+          if (result?.operation?.status === 'applied') confirmPurchase(definition.id, `${definition.name} upgraded to level ${result.operation.result.level}.`);
         });
         return;
       }
@@ -1411,7 +1487,7 @@
       }
       state.balance -= quote.cost;
       state.upgradeLevels[definition.id] = quote.level + 1;
-      markTaskProgress('upgrade'); const unlocked = ensureAchievements(); saveState(); render(); toast(`${definition.name} upgraded to level ${quote.level + 1}.`); scheduleAchievementNotice(unlocked);
+      markTaskProgress('upgrade'); const unlocked = ensureAchievements(); saveState(); render(); confirmPurchase(definition.id, `${definition.name} upgraded to level ${quote.level + 1}.`); scheduleAchievementNotice(unlocked);
       return;
     }
     const legacyButton = event.target.closest('[data-upgrade]');
@@ -1427,7 +1503,7 @@
         });
       } else {
         runEconomyCommand('purchase_decoration', { decorationId: id }).then(result => {
-          if (result?.operation?.status === 'applied') toast(`${item.name} added to your kitchen.`);
+          if (result?.operation?.status === 'applied') confirmPurchase(item.id, `${item.name} added to your kitchen.`);
         });
       }
       return;
@@ -1439,7 +1515,7 @@
     }
     if (state.balance < item.cost) return;
     state.balance -= item.cost; state.upgrades.push(id); state.equipped.push(id);
-    markTaskProgress('upgrade'); const unlocked = ensureAchievements(); saveState(); render(); toast(`${item.name} added to your kitchen.`); scheduleAchievementNotice(unlocked);
+    markTaskProgress('upgrade'); const unlocked = ensureAchievements(); saveState(); render(); confirmPurchase(item.id, `${item.name} added to your kitchen.`); scheduleAchievementNotice(unlocked);
   });
   $('taskList').addEventListener('click', event => {
     const button = event.target.closest('[data-claim-task]');
