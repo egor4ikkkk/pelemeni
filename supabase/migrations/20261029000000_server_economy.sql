@@ -84,6 +84,15 @@ BEGIN
          AND r.rolcanlogin
          AND r.rolinherit
          AND r.rolbypassrls)
+        OR (r.rolname = 'cli_login_postgres'
+            AND r.rolcanlogin AND NOT r.rolinherit AND NOT r.rolbypassrls
+            AND NOT r.rolcreaterole AND NOT r.rolcreatedb
+            AND r.rolvaliduntil IS NOT NULL AND isfinite(r.rolvaliduntil)
+            AND r.rolvaliduntil <= now() + interval '1 hour'
+            AND pg_has_role(r.oid, 'postgres', 'MEMBER')
+            AND NOT EXISTS (SELECT 1 FROM pg_auth_members membership
+                            WHERE membership.roleid = r.oid OR
+                              (membership.member = r.oid AND membership.roleid <> 'postgres'::regrole)))
         OR (r.rolname = 'supabase_realtime_admin'
             AND NOT r.rolcanlogin
             AND NOT r.rolinherit
