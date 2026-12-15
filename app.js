@@ -455,6 +455,7 @@
       stateReady = false;
       cloudSyncEnabled = false;
       const loading = $('loadingScreen');
+      loading.classList.add('load-failed');
       loading.querySelector('strong').textContent = 'Progress not loaded';
       loading.querySelector('span').textContent = error.status === 401 ? SESSION_EXPIRED
         : error.message === 'local_progress_review_required' ? 'Your local save needs review. Contact support before continuing.'

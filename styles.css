@@ -191,12 +191,22 @@ body{
 
 /* Keep the uninitialized game hidden until local/cloud state has rendered. */
 [hidden]{display:none!important}
-.loading-screen{position:fixed;z-index:20;inset:0;min-height:100svh;min-height:var(--tg-viewport-stable-height,100svh);display:grid;place-items:center;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px calc(env(safe-area-inset-bottom,0px) + 32px);background:radial-gradient(ellipse at 50% 32%,#123b5b 0,#091d31 44%,#07182c 78%);color:#f3f8fc}
-.loading-content{width:min(100%,300px);display:grid;justify-items:center;gap:10px;padding:25px 20px;border:1px solid #285271;border-radius:22px;background:linear-gradient(145deg,#123553,#0b2138);box-shadow:0 18px 48px #020b1566;text-align:center}
-.loading-pot{width:64px;height:64px;display:grid;place-items:center;border:1px solid #3f7596;border-radius:20px;background:#17415f;color:#f4ce80}
-.loading-pot svg{width:46px;height:46px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.loading-content strong{font-size:16px;font-weight:900}
-.loading-content>span{color:#b3c9d9;font-size:13px;line-height:1.4}
+.loading-screen{position:fixed;z-index:20;inset:0;min-height:100svh;min-height:var(--tg-viewport-stable-height,100svh);display:flex;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 20px calc(env(safe-area-inset-bottom,0px) + 20px);background:radial-gradient(ellipse at 50% 42%,#16475b,#0b263d 46%,#07182c 78%);color:#fff6df}
+.loading-content{width:min(100%,320px);margin:auto;display:grid;justify-items:center;gap:8px;text-align:center}
+.loading-scene{width:min(100%,260px,45svh);filter:drop-shadow(0 10px 18px #02152366)}
+.loading-brand{font:1000 clamp(26px,8vw,34px)/1.1 Nunito,system-ui,sans-serif;letter-spacing:-.04em}
+.loading-brand b{color:#ffbd77;font-weight:inherit}
+.loading-content strong{margin-top:14px;font-size:16px;color:#96e7d6}
+.loading-content>span{color:#c1d6e3;font-size:14px;line-height:1.5}
+.load-failed strong{color:#ffbd77}
+.load-failed .loading-steam{display:none}
+#retryLoad{margin-top:10px;min-height:44px}
+@media (prefers-reduced-motion:no-preference){
+  .loading-steam path{animation:splashSteam 2.4s ease-in-out infinite}
+  .loading-steam path:nth-child(2){animation-delay:-.8s}
+  .loading-steam path:last-child{animation-delay:-1.6s}
+}
+@keyframes splashSteam{0%,100%{opacity:.25;transform:translateY(3px)}50%{opacity:.95;transform:translateY(-5px)}}
 
 /* Upgrade cards show current progress, next effect, and exact affordability. */
 .level-card .upgrade-copy{align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:5px}

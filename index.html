@@ -10,12 +10,36 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..1000&family=Nunito:wght@400..1000&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=zoom-lock-1" />
+  <link rel="stylesheet" href="styles.css?v=kitchen-loading-1" />
 </head>
 <body>
   <div class="loading-screen" id="loadingScreen" role="status" aria-live="polite">
     <div class="loading-content">
-      <div class="loading-pot" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M14 25h36l-3 27H17zM10 25h44M22 20c-3-4 3-6 0-10m10 10c-3-4 3-6 0-10m10 10c-3-4 3-6 0-10"/><path d="M22 34q10-8 20 0M22 40q10-8 20 0"/></svg></div>
+      <svg class="loading-scene" viewBox="0 0 260 220" aria-hidden="true">
+        <defs>
+          <linearGradient id="splashSky" x2="0" y2="1"><stop stop-color="#123b52"/><stop offset=".58" stop-color="#418f9a"/><stop offset="1" stop-color="#ffb385"/></linearGradient>
+          <linearGradient id="splashPot" x2=".9" y2="1"><stop stop-color="#abf6de"/><stop offset=".55" stop-color="#45bbae"/><stop offset="1" stop-color="#187382"/></linearGradient>
+        </defs>
+        <path d="M40 180V100a90 90 0 0 1 180 0v80Z" fill="url(#splashSky)" stroke="#32607a" stroke-width="7"/>
+        <path d="M165 35a17 17 0 1 0 21 21 18 18 0 0 1-21-21" fill="#ffe09c"/>
+        <path d="M84 48h6m-3-3v6m52-22h4m-2-2v4m52 51h6m-3-3v6M59 92h4m-2-2v4" stroke="#fff1c9" stroke-width="2" stroke-linecap="round"/>
+        <path d="M40 180v-50l22-19 26 20v49m86 0v-48l18-14v-13h8v9l20 15v51" fill="#193d56"/>
+        <path d="M54 142v10m11-10v10m130-15v10m11-10v10" stroke="#ffd589" stroke-width="5"/>
+        <rect x="17" y="179" width="226" height="11" rx="5" fill="#bf724b"/><path d="M21 180h218" stroke="#ffbe82" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="130" cy="192" rx="80" ry="9" fill="#041423"/>
+        <g class="loading-steam" fill="none" stroke="#fff6da" stroke-linecap="round" stroke-width="5">
+          <path d="M108 97c-12-12 12-14 0-28"/><path d="M130 92c-14-14 14-21 0-38"/><path d="M152 97c-12-12 12-14 0-28"/>
+        </g>
+        <path d="M78 133H64q-14 0-9 12l17 8m110-20h14q14 0 9 12l-17 8" fill="none" stroke="#ffaf66" stroke-width="8"/>
+        <path d="M69 123h122l-7 49q-2 20-22 20H98q-20 0-22-20Z" fill="url(#splashPot)" stroke="#103b53" stroke-width="4"/>
+        <path d="M85 140l4 28" stroke="#c4fff0" stroke-width="5" stroke-linecap="round"/>
+        <rect x="117" y="100" width="26" height="14" rx="7" fill="#ffb366"/>
+        <path d="M66 124q64-36 128 0Z" fill="#84e1c7" stroke="#17485b" stroke-width="3"/>
+        <rect x="63" y="121" width="134" height="8" rx="4" fill="#d6ffef"/>
+        <path d="M108 159q22-34 44 0-22 21-44 0Z" fill="#fff0ca" stroke="#ffe2a1" stroke-width="3"/>
+        <path d="M111 158q19 7 38 0m-29-7 2 3m8-7v4m10 0-2 3" fill="none" stroke="#d89753" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <div class="loading-brand">Pelmeni <b>Clicker</b></div>
       <strong>Warming up the kitchen</strong>
       <span>Loading your saved progress…</span>
       <button id="retryLoad" class="primary-button" type="button" hidden>Try again</button>
@@ -203,5 +227,5 @@
     <section class="screen" id="screen-profile" data-screen="profile"><div class="page-heading"><span class="overline">YOUR KITCHEN JOURNEY</span><h1>Player <em>profile</em></h1></div><article class="profile-card"><div class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><path d="M22 55c2-22 13-35 28-35s26 13 28 35c-6 13-16 19-28 19S28 68 22 55Z"/><path d="M24 53q26 10 52 0"/><ellipse cx="41" cy="52" rx="2" ry="3"/><ellipse cx="59" cy="52" rx="2" ry="3"/><path d="M45 61q5 5 10 0"/></svg></div><h2 id="playerName">Little Chef</h2><span class="profile-caption" id="accountStatus">LOCAL DEMO · THIS DEVICE</span><div class="profile-stats"><div><small>TOTAL SCORE</small><b id="profileScore">0</b></div><div><small>PLAYER LEVEL</small><b id="profileKitchenLevel">1</b></div><div><small>UPGRADE ITEMS</small><b id="profileUpgradeCount">0</b></div></div><div class="level-summary"><span id="profileGoal"></span><progress id="profileProgress" aria-labelledby="profileGoal"></progress></div><small class="joined-date">Playing since <span id="joinedDate">Today</span></small></article><section class="profile-detail-grid" aria-label="Player statistics"><article class="profile-detail-card"><small>COLLECTED BATCHES</small><strong id="profileCollectedBatches">0</strong><span>Finished batches collected</span></article><article class="profile-detail-card"><small>VISIT STREAK</small><strong><span id="profileCurrentStreak">0</span> <small>current</small></strong><span><b id="profileBestStreak">0</b> best days</span></article><article class="profile-detail-card"><small>INVITED FRIENDS</small><strong id="profileInvitedFriends">—</strong><span id="profileInvitedFriendsNote">Open Tasks to load invite stats</span></article><article class="profile-detail-card"><small>ACHIEVEMENTS</small><strong><span id="profileAchievementsCount">0</span><small> / 25</small></strong><span><b id="profileAchievementClaimsCount">0</b> rewards claimed</span></article></section><section class="achievement-section"><div class="page-heading"><span class="overline">MILESTONES</span><h2>Achievements</h2><p>Unlock milestones and claim each dumpling reward once.</p></div><div id="achievementList" class="achievement-list"></div></section></section>
 
     <nav class="bottom-nav" aria-label="Main navigation"><button class="nav-item selected" aria-current="page" data-tab="kitchen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Kitchen</span></button><button class="nav-item" data-tab="upgrades" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 13h6l-1 9 9-12h-6z"/></svg><span>Upgrades</span></button><button class="nav-item" data-tab="tasks" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 2h6v4H9zM9 11h6m-6 4h6"/></svg><span>Tasks</span><i class="nav-dot" id="taskDot"></i></button><button class="nav-item" data-tab="leaders" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l2 4-2 5h-8L6 8zM8 13l-1 8h10l-1-8M6 7H3v2q0 4 4 4m11-6h3v2q0 4-4 4"/></svg><span>Leaders</span></button><button class="nav-item" data-tab="profile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></button></nav>
-  </main><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="game-rules.js?v=delft-3"></script><script src="i18n.js?v=english-only-2"></script><script src="touch-gesture-guard.js?v=zoom-lock-1"></script><script src="app.js?v=delft-3"></script>
+  </main><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="game-rules.js?v=delft-3"></script><script src="i18n.js?v=english-only-2"></script><script src="touch-gesture-guard.js?v=zoom-lock-1"></script><script src="app.js?v=kitchen-loading-1"></script>
 </body></html>
