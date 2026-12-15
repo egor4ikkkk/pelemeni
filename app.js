@@ -864,6 +864,40 @@
     $('taskDot').hidden = !canClaimToday && !tasks.some(task => task.progress >= task.goal && !task.claimed && !task.auto);
     setTicketBalance(ticketBalance);
   }
+  function drawArcadeBomb(ctx) {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#ffcb79'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(2, -14); ctx.quadraticCurveTo(3, -23, 11, -20); ctx.stroke();
+    ctx.fillStyle = '#ff865d'; ctx.fillRect(-3, -17, 10, 6);
+    ctx.save(); ctx.translate(11, -20);
+    ctx.shadowColor = '#ff6b39'; ctx.shadowBlur = 7; ctx.fillStyle = '#fff2a1';
+    ctx.fill(new Path2D('M0 -6 L1.6 -1.6 6 0 1.6 1.6 0 6 -1.6 1.6 -6 0 -1.6 -1.6Z'));
+    ctx.restore();
+    const shell = ctx.createRadialGradient(-6, -9, 0, 0, 0, 16);
+    shell.addColorStop(0, '#836a94'); shell.addColorStop(.6, '#453454'); shell.addColorStop(1, '#1e1935');
+    ctx.fillStyle = shell; ctx.strokeStyle = '#ff897c'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#ffe0c4';
+    ctx.beginPath(); ctx.arc(0, 0, 11.5, 3.78, 4.31); ctx.stroke();
+    ctx.strokeStyle = '#fff4cc'; ctx.lineWidth = 3;
+    ctx.stroke(new Path2D('M-8 -3 L-3 0 M8 -3 L3 0'));
+    ctx.strokeStyle = '#ff9288'; ctx.lineWidth = 2;
+    ctx.stroke(new Path2D('M-10 3h2 M8 3h2 M-3 7Q0 3 3 7'));
+  }
+  function arcadeHitIndex(objects, tapX, tapY, touch) {
+    let bestIndex = -1;
+    let nearest = Infinity;
+    objects.forEach((item, index) => {
+      const distance = Math.hypot(item.x - tapX, item.y - tapY);
+      const radius = item.type === 'bomb' ? 16 : item.type === 'ice' ? 17 : 15;
+      const padding = item.type === 'bomb' ? 0 : touch ? 10 : 4;
+      if (distance <= radius + padding && distance <= nearest) {
+        nearest = distance;
+        bestIndex = index;
+      }
+    });
+    return bestIndex;
+  }
   function drawArcade(now) {
     const canvas = $('arcadeCanvas');
     const rect = canvas.getBoundingClientRect();
@@ -885,37 +919,27 @@
       arcade.pausedMs += arcade.frozenUntil - arcade.freezeStartedAt;
       arcade.frozenUntil = 0;
       arcade.freezeStartedAt = 0;
+      $('arcadeStatus').textContent = 'Tap dumplings · bombs halve your score · ice stops time';
     }
     const frozen = arcade.frozenUntil > now;
     const activeFreezeMs = frozen ? now - arcade.freezeStartedAt : 0;
     const remaining = Math.max(0, 30_000 - (now - arcade.startedAt - arcade.pausedMs - activeFreezeMs));
     $('arcadeTimer').textContent = `00:${String(Math.ceil(remaining / 1000)).padStart(2, '0')}`;
     $('arcadeScore').textContent = `${arcade.score} dumpling${arcade.score === 1 ? '' : 's'}`;
-    $('arcadeFreezeOverlay').hidden = !frozen;
-    $('arcadeFrost').hidden = !frozen;
+    if ($('arcadeFreezeOverlay').hidden === frozen) {
+      $('arcadeFreezeOverlay').hidden = !frozen;
+      $('arcadeFrost').classList.toggle('is-frozen', frozen);
+    }
     for (const item of arcade.objects) {
-      ctx.save(); ctx.translate(item.x, item.y); ctx.rotate(item.spin);
+      ctx.save(); ctx.translate(item.x, item.y);
+      ctx.rotate(item.type === 'bomb' ? .22 * Math.sin(item.spin) : item.spin);
       if (item.type === 'dumpling') {
-        ctx.scale(.8, .8);
+        ctx.translate(-20, -20);
         ctx.fillStyle = '#f6d69d'; ctx.strokeStyle = '#d5a469'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(5, 23); ctx.bezierCurveTo(6, 13, 12, 7, 20, 7); ctx.bezierCurveTo(28, 7, 34, 13, 35, 23); ctx.bezierCurveTo(32, 30, 26, 33, 20, 33); ctx.bezierCurveTo(14, 33, 8, 30, 5, 23); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.strokeStyle = '#fff0d3'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(6, 22); ctx.bezierCurveTo(10, 24, 13, 25, 20, 25); ctx.bezierCurveTo(27, 25, 31, 24, 34, 22); ctx.stroke();
       } else if (item.type === 'bomb') {
-        // Keep the body geometrically circular; the fuse remains separate from its silhouette.
-        const bomb = ctx.createRadialGradient(-6, -8, 1, 2, 2, 17);
-        bomb.addColorStop(0, '#71849a'); bomb.addColorStop(.22, '#455b73'); bomb.addColorStop(.67, '#23384f'); bomb.addColorStop(1, '#101f31');
-        ctx.shadowColor = '#020912aa'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
-        ctx.fillStyle = bomb; ctx.strokeStyle = '#b3c5d3'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-        ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 12.5, 0, Math.PI * 2); ctx.clip();
-        ctx.strokeStyle = '#687e93'; ctx.globalAlpha = .65; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(-14, 8); ctx.lineTo(13, -9); ctx.stroke(); ctx.restore();
-        ctx.globalAlpha = 1; ctx.fillStyle = '#dce8f0'; ctx.beginPath(); ctx.ellipse(-5, -7, 3.4, 1.7, -.55, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#bccbd6'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(4, -13); ctx.quadraticCurveTo(5, -19, 10, -19); ctx.stroke();
-        ctx.strokeStyle = '#f6bd63'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(9, -19); ctx.lineTo(13, -23); ctx.stroke();
-        ctx.fillStyle = '#ffb44c'; ctx.beginPath(); ctx.moveTo(13, -23); ctx.quadraticCurveTo(19, -23, 16, -18); ctx.quadraticCurveTo(13, -16, 12, -19); ctx.closePath(); ctx.fill();
+        drawArcadeBomb(ctx);
       } else {
         // A clean six-point snowflake, in the same blue-cyan palette as the freeze effect.
         ctx.shadowColor = '#69d9ff'; ctx.shadowBlur = 10;
@@ -971,6 +995,7 @@
   }
   async function finishArcade() {
     arcade.running = false; cancelAnimationFrame(arcade.frame); $('arcadeFreezeOverlay').hidden = true;
+    $('arcadeFrost').classList.remove('is-frozen');
     arcade.objects = []; arcade.effects = [];
     $('arcadePlayfield').hidden = true;
     $('screen-arcade').querySelector('.arcade-hud').hidden = true;
@@ -1062,15 +1087,7 @@
     if (!arcade.running) return;
     const rect = $('arcadeCanvas').getBoundingClientRect();
     const x = event.clientX - rect.left, y = event.clientY - rect.top;
-    let hitIndex = -1, bombIndex = -1, hitDistance = Infinity, bombDistance = Infinity;
-    arcade.objects.forEach((item, index) => {
-      const distance = Math.hypot(item.x - x, item.y - y);
-      const hitRadius = item.type === 'bomb' ? 38 : item.type === 'dumpling' ? 28 : 25;
-      if (item.type === 'bomb' && distance < hitRadius && distance < bombDistance) { bombIndex = index; bombDistance = distance; }
-      if (distance < hitRadius && distance < hitDistance) { hitIndex = index; hitDistance = distance; }
-    });
-    // Let the larger bomb hit area overlap a nearby dumpling's touch area.
-    if (bombIndex >= 0 && hitIndex >= 0 && arcade.objects[hitIndex].type === 'dumpling' && bombDistance <= hitDistance + 10) hitIndex = bombIndex;
+    const hitIndex = arcadeHitIndex(arcade.objects, x, y, event.pointerType === 'touch');
     if (hitIndex < 0) return;
     const [item] = arcade.objects.splice(hitIndex, 1);
     let feedbackLabel = '';

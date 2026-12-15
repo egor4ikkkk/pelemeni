@@ -414,18 +414,33 @@ body[data-theme="light"] .arcade-screen.active{background:radial-gradient(ellips
 @keyframes arcadeScreenShake{10%,90%{transform:translate3d(-2px,0,0)}20%,80%{transform:translate3d(4px,0,0)}30%,50%,70%{transform:translate3d(-7px,0,0)}40%,60%{transform:translate3d(7px,0,0)}}
 @media(prefers-reduced-motion:reduce){.arcade-screen.screen-shake{animation:none}}
 
-/* Pixel-crystalline frost grows in from all viewport edges during the ice bonus. */
-.arcade-frost{position:fixed;z-index:25;inset:0;overflow:hidden;pointer-events:none;animation:frostReveal .24s ease-out both}
-.arcade-frost[hidden]{display:none}
-.arcade-frost:before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 30px 9px #67d9ff72,inset 0 0 82px 22px #58c8ff42,inset 0 0 150px 36px #4ba9e72b;background:linear-gradient(180deg,#c8f7ff2e,transparent 16% 84%,#b4efff25)}
-.arcade-frost:after{content:"";position:absolute;inset:0;border:2px solid #d8f8ff9c;clip-path:polygon(0 0,28% 0,20% 2%,9% 2%,7% 9%,3% 15%,2% 32%,0 28%,0 0,100% 0,100% 27%,98% 20%,98% 9%,94% 7%,87% 2%,72% 0,100% 0,100% 100%,74% 100%,82% 98%,93% 98%,95% 91%,98% 83%,100% 73%,100% 100%,0 100%,0 74%,2% 82%,3% 92%,8% 94%,17% 98%,27% 100%,0 100%);filter:drop-shadow(0 0 6px #9defff)}
-.arcade-frost i{position:absolute;z-index:1;width:clamp(100px,24vw,220px);height:clamp(115px,26vh,250px);background:linear-gradient(145deg,#e1fbffbb 0%,#8fe4ff9c 24%,#54b9e65e 55%,#58bde900 83%);filter:drop-shadow(0 0 9px #75dfff99);opacity:.84}
-.arcade-frost i:nth-child(1){top:-10px;left:-8px;clip-path:polygon(0 0,100% 0,72% 14%,86% 22%,56% 27%,68% 39%,43% 42%,55% 56%,31% 63%,38% 77%,18% 83%,12% 100%,0 100%)}
-.arcade-frost i:nth-child(2){top:-10px;right:-8px;transform:scaleX(-1);clip-path:polygon(0 0,100% 0,72% 14%,86% 22%,56% 27%,68% 39%,43% 42%,55% 56%,31% 63%,38% 77%,18% 83%,12% 100%,0 100%)}
-.arcade-frost i:nth-child(3){bottom:-10px;left:-8px;transform:scaleY(-1);clip-path:polygon(0 0,100% 0,72% 14%,86% 22%,56% 27%,68% 39%,43% 42%,55% 56%,31% 63%,38% 77%,18% 83%,12% 100%,0 100%)}
-.arcade-frost i:nth-child(4){bottom:-10px;right:-8px;transform:scale(-1);clip-path:polygon(0 0,100% 0,72% 14%,86% 22%,56% 27%,68% 39%,43% 42%,55% 56%,31% 63%,38% 77%,18% 83%,12% 100%,0 100%)}
-@keyframes frostReveal{from{opacity:0;transform:scale(1.02)}to{opacity:1;transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){.arcade-frost{animation:none}}
+.arcade-frost {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 25;
+  background: radial-gradient(ellipse at center, transparent 42%, #5eecff18 72%, #bcefff55);
+  box-shadow: inset 0 0 42px #71dbff88, inset 0 0 10px #d4faffaa;
+  opacity: 0; transition: opacity 420ms ease-out;
+}
+.arcade-frost.is-frozen { opacity: 1; transition-duration: 230ms; }
+.arcade-frost i {
+  position: absolute; width: clamp(72px, 23vmin, 155px); aspect-ratio: 1;
+  background: conic-gradient(from 90deg at top left, #e6fcffbb, #76caff44 8deg, #edffffaa 14deg, #78dfff55 30deg, #e3ffff99 34deg, #87dcff66 48deg, #d5faff99 60deg, #90d9ff55 76deg, #fff9 90deg);
+  clip-path: polygon(0 0,100% 0,46% 12%,59% 16%,29% 20%,52% 38%,27% 32%,32% 56%,16% 40%,8% 82%,5% 63%,0 100%);
+  transform-origin: top left; transform: scale(.2); transition: transform 380ms ease-in;
+}
+.arcade-frost.is-frozen i { transform: scale(1); transition: transform 520ms cubic-bezier(.16,.8,.3,1); }
+.arcade-frost i:nth-child(1) { top: 0; left: 0; }
+.arcade-frost i:nth-child(2) { top: 0; left: 100%; rotate: 90deg; }
+.arcade-frost i:nth-child(3) { top: 100%; left: 100%; rotate: 180deg; }
+.arcade-frost i:nth-child(4) { top: 100%; left: 0; rotate: 270deg; }
+#arcadeFreezeOverlay::after {
+  content: ''; position: absolute; top: 36px; width: 124px; height: 3px;
+  background: #b6f6ff; border-radius: 4px; animation: frostTime 2.5s linear forwards;
+}
+@keyframes frostTime { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  #arcadeFrost, #arcadeFrost i { transition: none; }
+  #arcadeFreezeOverlay::after { display: none; }
+}
 
 /* One dumpling mark reused in the wallet, streak reward, arcade launch and results. */
 .arcade-launch-icon svg,.arcade-overlay-icon svg{width:37px;height:37px;overflow:visible;filter:drop-shadow(0 3px 4px #4d341e55)}
