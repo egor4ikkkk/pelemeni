@@ -1098,7 +1098,11 @@
   }
   let arcadeFullscreen = null;
   function enterArcadeFullscreen() {
-    if (telegramWebApp?.initData && telegramWebApp.isVersionAtLeast?.('8.0')) {
+    const phone = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent);
+    if (!phone) return;
+    if (telegramWebApp?.initData) {
+      if (!['ios', 'android', 'android_x'].includes(telegramWebApp.platform) ||
+          !telegramWebApp.isVersionAtLeast?.('8.0')) return;
       if (!telegramWebApp.isFullscreen) {
         telegramWebApp.requestFullscreen();
         arcadeFullscreen = 'telegram';

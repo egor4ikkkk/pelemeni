@@ -2157,7 +2157,31 @@ body.arcade-open { overflow: hidden; }
 #arcadeCanvas, #arcadePlayfield { touch-action: none; user-select: none; -webkit-touch-callout: none; }
 #arcadeFooter { margin: 0; min-height: 42px; padding: 0 6px; }
 #arcadeStartButton:disabled { display: none; }
-#arcadeResult { margin: auto; flex-shrink: 0; }
+#screen-arcade:has(#arcadeResult:not([hidden])) #arcadeBackButton { display: none; }
+#arcadeResult {
+  flex: none; width: min(420px, 96%); margin: auto; gap: 12px;
+  padding: clamp(16px, 5vw, 28px); border-radius: 24px;
+  background: radial-gradient(ellipse at top, #28594c, #103235 75%);
+  border-color: #467770; box-shadow: 0 12px 32px #02181a55;
+  overflow-wrap: anywhere;
+}
+#arcadeResult .arcade-result-icon { background: #153f39; border-color: #629883; }
+#arcadeResult > small:first-of-type { color: #a6ebd2; letter-spacing: 2px; }
+#arcadeFinalReward { font-size: 40px; color: #ffda98; }
+#arcadeResultText { color: #d3e6e1; font-size: 15px; }
+#arcadeResultStatus { color: #a5cdc1; font-size: 12px; }
+#arcadeResult .arcade-result-actions { width: 100%; gap: 10px; }
+#arcadeResult .arcade-result-actions button {
+  flex: 1 1 120px; min-width: 0; min-height: 48px; padding: 10px 6px;
+  border-radius: 14px; font-size: 14px; white-space: normal;
+}
+#arcadeResult .arcade-result-back { background: #173d3c; border-color: #56867a; color: #dcf6ec; }
+#arcadeAgainButton { background: linear-gradient(165deg, #ffe09a, #ffac62); color: #442310; box-shadow: 0 3px #a75b2b; }
+@media (max-height: 500px) {
+  #arcadeResult { gap: 6px; padding: 12px; }
+  #arcadeResult .arcade-result-icon { display: none; }
+  #arcadeFinalReward { font-size: 30px; }
+}
 @media (max-height: 480px) {
   #screen-arcade .arcade-hud { position: absolute; top: 6px; right: 12px; width: 55%; }
   #arcadeOverlay .arcade-overlay-icon { display: none; }
