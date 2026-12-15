@@ -35,8 +35,16 @@
     }
   };
 
+  const preventZoom = event => {
+    if (event.cancelable) event.preventDefault();
+  };
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+    document.addEventListener(type, preventZoom, { capture: true, passive: false });
+  }
+
   document.addEventListener('touchstart', event => {
     if (event.touches.length !== 1) {
+      preventZoom(event);
       if (activeTouch) activeTouch.multiTouch = true;
       else activeTouch = { multiTouch: true };
       previousTap = null;
@@ -54,9 +62,10 @@
       moved: false,
       multiTouch: false
     };
-  }, { capture: true, passive: true });
+  }, { capture: true, passive: false });
 
   document.addEventListener('touchmove', event => {
+    if (event.touches.length > 1) preventZoom(event);
     if (!activeTouch) return;
     if (event.touches.length !== 1) {
       activeTouch.multiTouch = true;
@@ -65,7 +74,7 @@
     }
     const touch = findTouch(event.changedTouches, activeTouch.identifier) || findTouch(event.touches, activeTouch.identifier);
     if (touch && !isSmallMovement(touch, activeTouch)) activeTouch.moved = true;
-  }, { capture: true, passive: true });
+  }, { capture: true, passive: false });
 
   document.addEventListener('touchend', event => {
     if (!activeTouch) return;

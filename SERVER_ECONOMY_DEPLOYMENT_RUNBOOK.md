@@ -58,7 +58,7 @@ SUPABASE_TELEMETRY_DISABLED=1 /private/tmp/pelmeni-deploy-tools/node_modules/.bi
 SUPABASE_TELEMETRY_DISABLED=1 /private/tmp/pelmeni-deploy-tools/node_modules/.bin/supabase db push --dry-run --remote=<TEST_PROJECT_REF>
 ```
 
-Проверить порядок: `20261029000000_server_economy.sql`, `20261120000000_new_server_profile.sql`, затем `20261122000000_referral_system.sql`. Если более ранняя миграция уже числится применённой, содержимое удалённой схемы должно быть сверено с ней до push. Не применять `migration repair`, не удалять строки migration history и не помечать миграцию применённой вручную, чтобы скрыть расхождение.
+Проверить порядок: `20261029000000_server_economy.sql`, `20261120000000_new_server_profile.sql`, `20261122000000_referral_system.sql`, `20261205000000_ticket_wallet.sql`, `20261210000000_batch_ticket_chance.sql`, затем `20261215000000_arcade_sessions.sql`, затем `20261215010000_kitchen_balance.sql`. Если более ранняя миграция уже числится применённой, содержимое удалённой схемы должно быть сверено с ней до push. Не применять `migration repair`, не удалять строки migration history и не помечать миграцию применённой вручную, чтобы скрыть расхождение.
 
 При успешном dry run применить миграции только к тестовому project ref:
 
@@ -66,7 +66,7 @@ SUPABASE_TELEMETRY_DISABLED=1 /private/tmp/pelmeni-deploy-tools/node_modules/.bi
 SUPABASE_TELEMETRY_DISABLED=1 /private/tmp/pelmeni-deploy-tools/node_modules/.bin/supabase db push --remote=<TEST_PROJECT_REF>
 ```
 
-Подтвердить, что все три версии присутствуют в migration history, economy/referral таблицы имеют RLS без публичных политик, публичные/`authenticated` роли не могут читать служебные таблицы или вызывать economy/referral RPC, а `service_role` может выполнять только предназначенные операции.
+Подтвердить, что все пять версий присутствуют в migration history, economy/referral/ticket таблицы имеют RLS без публичных политик, публичные/`authenticated` роли не могут читать служебные таблицы или вызывать economy/referral/ticket RPC, а `service_role` может выполнять только предназначенные операции.
 
 ### Шаг 2a — проверить реферальную миграцию
 
@@ -190,6 +190,7 @@ node --test tests/game-rules.test.cjs
 deno check --no-lock supabase/functions/quick-function/index.ts
 supabase config validate
 psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/server-economy-new-profile.sql
+psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/server-economy-arcade-tickets.sql
 psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/server-economy-idempotency-conflicts.sql
 psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/server-economy-manual-claims.sql
 psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/server-economy-legacy-compatibility.sql

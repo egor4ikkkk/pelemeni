@@ -3,7 +3,7 @@
   const language = 'en';
 
   // Keep old saved language preferences from bringing back a removed locale.
-  localStorage.removeItem(key);
+  try { localStorage.removeItem(key); } catch {}
 
   function translate(text) {
     return text;

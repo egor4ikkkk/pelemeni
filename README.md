@@ -6,11 +6,16 @@ A mobile-first Telegram Mini App prototype built with plain HTML, CSS, JavaScrip
 
 Open `index.html` from Finder or run `open index.html`. Outside Telegram the game uses local browser storage. For multi-device cloud sync, open the HTTPS version inside the Telegram Mini App.
 
-Run the rule tests with `node --test tests/game-rules.test.cjs`.
+Run the JavaScript tests with `node --test tests/*.cjs`.
+
+Telegram waits for a confirmed cloud load before allowing play. On a timeout, retry the load; on HTTP 401 reopen the Mini App. Pending commands reuse their request ID on reload. Completed arcade rounds retry with the original session ID and score when device storage is available.
+
+Apply `20261215000000_arcade_sessions.sql` and then `20261215010000_kitchen_balance.sql` after the ticket migrations, before publishing the updated `quick-function` and client. Check `tests/server-economy-arcade-tickets.sql` and `tests/server-economy-kitchen.sql` on a disposable database only. Starting again within nine minutes reuses the latest open round. An unclaimed round expires after ten minutes or when superseded. Replaying a confirmed result never pays twice. Scores remain client-reported; these checks do not verify individual catches.
 
 ## Gameplay
 
-- New batches take 12 hours before stove upgrades. Active batches keep their saved start and end timestamps across reloads and devices.
+- New batches take 12 hours minus 4% per stove level and 5% each for equipped blue tiles and spoon (6 hours minimum). Active batches keep their saved timestamps. The equipped spoon adds 5 dumplings at collection.
+- Amount goals require 10 dumplings. Two collections also satisfy the daily purchase task, with one reward per day.
 - One batch cooks at a time by default. Buying and equipping the Second Pot kitchen decoration unlocks a removable second burner and a second independent cooking slot; it costs 1,500 dumplings.
 - Collecting a batch gives 10–15 dumplings. The kitchen shows the updated range after an equipped reward upgrade.
 - The pot tap reward and Quick Shaping upgrade have been removed.
@@ -30,7 +35,7 @@ The economy and referral migrations and RPC integration are local source changes
 
 ## Supabase changes
 
-Follow [SERVER_ECONOMY_DEPLOYMENT_RUNBOOK.md](SERVER_ECONOMY_DEPLOYMENT_RUNBOOK.md). The deployable function source is `supabase/functions/quick-function/index.ts`, matching the URL slug in `app.js`; `supabase/config.toml` disables the platform's legacy JWT gate because the function validates publishable keys and Telegram `initData` itself. Apply the three ordered migrations only after verifying the target project's schema, role setup, migration history, and backup. `TELEGRAM_MINI_APP_LINK_BASE` must be configured to the owner-confirmed Main Mini App or direct Mini App base URL; do not invent a short name. Keep `REFERRAL_LINKS_ENABLED=false` until staging checks pass. New profiles are created server-side only for protocol-1 clients without a local save. Legacy profile activation remains per-account and hash-approved. Keep secrets in Supabase Function secrets, never in public files.
+Follow [SERVER_ECONOMY_DEPLOYMENT_RUNBOOK.md](SERVER_ECONOMY_DEPLOYMENT_RUNBOOK.md). The deployable function source is `supabase/functions/quick-function/index.ts`, matching the URL slug in `app.js`; `supabase/config.toml` disables the platform's legacy JWT gate because the function validates publishable keys and Telegram `initData` itself. Apply every ordered migration in `supabase/migrations` only after verifying the target project's schema, role setup, migration history, and backup. The ticket wallet and batch-ticket reward require `20261205000000_ticket_wallet.sql` and `20261210000000_batch_ticket_chance.sql`. `TELEGRAM_MINI_APP_LINK_BASE` must be configured to the owner-confirmed Main Mini App or direct Mini App base URL; do not invent a short name. Keep `REFERRAL_LINKS_ENABLED=false` until staging checks pass. New profiles are created server-side only for protocol-1 clients without a local save. Legacy profile activation remains per-account and hash-approved. Keep secrets in Supabase Function secrets, never in public files.
 
 ## Checks
 

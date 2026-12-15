@@ -145,7 +145,7 @@ export default {
             rpcName = "economy_start_batch"; rpcArgs.p_pot = requestBody.pot; break;
           case "collect_batch":
             if (typeof requestBody.batchId !== "string" || requestBody.batchId.length > 64) return response({ error: "Invalid batchId" }, 400);
-            rpcName = "economy_collect_batch_with_referral"; rpcArgs.p_batch_id = requestBody.batchId; break;
+            rpcName = "economy_collect_batch_with_ticket_chance"; rpcArgs.p_batch_id = requestBody.batchId; break;
           case "purchase_upgrade":
             if (typeof requestBody.upgradeId !== "string" || requestBody.upgradeId.length > 64) return response({ error: "Invalid upgradeId" }, 400);
             rpcName = "economy_purchase_upgrade"; rpcArgs.p_upgrade_id = requestBody.upgradeId; break;
@@ -193,7 +193,10 @@ export default {
       }
 
       if (requestBody.action === "finish_arcade") {
-        if (typeof requestBody.sessionId !== "string" || !Number.isSafeInteger(requestBody.score)) return response({ error: "Invalid arcade result" }, 400);
+        if (typeof requestBody.sessionId !== "string" || !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(requestBody.sessionId) ||
+            typeof requestBody.score !== "number" || !Number.isSafeInteger(requestBody.score) || requestBody.score < 0 || requestBody.score > 80) {
+          return response({ error: "Invalid arcade result" }, 400);
+        }
         const { data, error } = await db.rpc("economy_finish_arcade", {
           p_telegram_id: telegramId, p_session_id: requestBody.sessionId, p_score: requestBody.score,
         });

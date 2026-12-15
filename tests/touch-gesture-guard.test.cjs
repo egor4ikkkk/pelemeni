@@ -138,14 +138,24 @@ test('fast distant taps outside Arcade keep the normal native behavior', () => {
   assert.equal(secondTap.defaultPrevented, false);
 });
 
-test('pinch sequences are ignored by the fallback', () => {
+test('Safari zoom gestures are canceled', () => {
+  const harness = createHarness();
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+    assert.equal(harness.fire(type).defaultPrevented, true);
+  }
+});
+
+test('pinch sequences are blocked without replaying clicks', () => {
   const harness = createHarness();
   let replayed = 0;
   const target = { isConnected: true, closest: () => null, click: () => replayed++ };
   const one = touch(1, 20, 30);
   const two = touch(2, 60, 30);
   harness.fire('touchstart', { target, touches: [one], changedTouches: [one] });
-  harness.fire('touchstart', { target, touches: [one, two], changedTouches: [two] });
+  const start = harness.fire('touchstart', { target, touches: [one, two], changedTouches: [two] });
+  const move = harness.fire('touchmove', { target, touches: [one, touch(2, 100, 30)] });
+  assert.equal(start.defaultPrevented, true);
+  assert.equal(move.defaultPrevented, true);
   harness.fire('touchend', { target, touches: [two], changedTouches: [one] });
   const finalEnd = harness.fire('touchend', { target, touches: [], changedTouches: [two] });
   assert.equal(finalEnd.defaultPrevented, false);
@@ -158,7 +168,8 @@ test('a moved touch remains a normal scroll gesture', () => {
   const target = { isConnected: true, closest: () => null, click: () => replayed++ };
   const start = touch(1, 20, 30);
   harness.fire('touchstart', { target, touches: [start], changedTouches: [start] });
-  harness.fire('touchmove', { target, touches: [touch(1, 20, 60)], changedTouches: [touch(1, 20, 60)] });
+  const move = harness.fire('touchmove', { target, touches: [touch(1, 20, 60)], changedTouches: [touch(1, 20, 60)] });
+  assert.equal(move.defaultPrevented, false);
   const end = harness.fire('touchend', { target, touches: [], changedTouches: [touch(1, 20, 60)] });
   assert.equal(end.defaultPrevented, false);
   assert.equal(replayed, 0);

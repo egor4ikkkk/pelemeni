@@ -318,12 +318,12 @@ BEGIN
       RAISE EXCEPTION '% cook policy goal/progress mismatch: %', v_variant_name, v_variant_policy;
     END IF;
     v_variant_policy := public._pelmeni_daily_task_policy(v_variant_policy_state, 'collect');
-    IF (v_variant_policy ->> 'goal')::integer IS DISTINCT FROM (CASE WHEN v_variant_name = 'batch-focus' THEN 2 ELSE 1 END)
+    IF (v_variant_policy ->> 'goal')::integer IS DISTINCT FROM 1
        OR (v_variant_policy ->> 'progress')::integer IS DISTINCT FROM (CASE WHEN v_variant_name = 'kitchen-rhythm' THEN 1 ELSE 2 END) THEN
       RAISE EXCEPTION '% collection policy goal/progress mismatch: %', v_variant_name, v_variant_policy;
     END IF;
     v_variant_policy := public._pelmeni_daily_task_policy(v_variant_policy_state, 'collect-dumplings');
-    IF (v_variant_policy ->> 'goal')::integer IS DISTINCT FROM (CASE WHEN v_variant_name = 'kitchen-rhythm' THEN 2 ELSE 30 END)
+    IF (v_variant_policy ->> 'goal')::integer IS DISTINCT FROM (CASE WHEN v_variant_name = 'kitchen-rhythm' THEN 2 ELSE 10 END)
        OR (v_variant_policy ->> 'progress')::integer IS DISTINCT FROM (CASE WHEN v_variant_name = 'kitchen-rhythm' THEN 1 ELSE 30 END) THEN
       RAISE EXCEPTION '% dumpling policy goal/progress mismatch: %', v_variant_name, v_variant_policy;
     END IF;

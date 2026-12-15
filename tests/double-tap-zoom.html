@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Pelmeni Clicker touch-action check</title>
-  <link id="appStylesheet" rel="stylesheet" href="../styles.css?v=double-tap-zoom-1">
+  <link id="appStylesheet" rel="stylesheet" href="../styles.css?v=zoom-lock-1">
   <style>
     body { margin: 0; padding: 18px; color: #eef6fc; background: #07182c; font: 16px/1.5 system-ui, sans-serif; }
     main { max-width: 520px; margin: auto; }
@@ -26,7 +26,7 @@
 <body>
   <main>
     <h1>Double-tap zoom check</h1>
-    <p>Double-tap each area. Page scale should stay at 1 and both taps should register. Pinch anywhere to confirm pinch zoom still works.</p>
+    <p>Double-tap each area. Page scale should stay at 1 and both taps should register. Pinch anywhere and confirm the scale stays at 1.</p>
     <section data-touch-target="text"><strong>Ordinary text:</strong> tap this sentence twice in the same spot. <a href="#inline-variants">Inline link sample</a>.</section>
     <section id="inline-variants" data-touch-target="variants">
       <strong>Same span, three display values:</strong>
@@ -42,7 +42,7 @@
     <section id="arcade" data-touch-target="arcade" aria-label="Arcade test area"><div class="arcade-target"><strong>Arcade playfield</strong></div></section>
     <section id="diagnostic" role="status" aria-live="polite">Tap a sample area to inspect it.</section>
   </main>
-  <script src="../touch-gesture-guard.js?v=double-tap-zoom-1"></script>
+  <script src="../touch-gesture-guard.js?v=zoom-lock-1"></script>
   <script>
     const diagnostic = document.querySelector("#diagnostic");
     const appStylesheet = document.querySelector("#appStylesheet");

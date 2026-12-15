@@ -10,6 +10,8 @@
   const telegramUserId = Number.isSafeInteger(telegramUser?.id) && telegramUser.id > 0 ? telegramUser.id : null;
   const STORAGE_KEY = telegramUserId ? `${LEGACY_STORAGE_KEY}:telegram:${telegramUserId}` : LEGACY_STORAGE_KEY;
   const PENDING_ECONOMY_KEY = `${STORAGE_KEY}:pending-economy`;
+  const PENDING_ARCADE_KEY = `${STORAGE_KEY}:pending-arcade`;
+  const SESSION_EXPIRED = 'Session expired. Reopen the game in Telegram.';
   const TICKET_STORAGE_KEY = `${STORAGE_KEY}:tickets`;
   const PRE_SERVER_RECOVERY_KEY = `${STORAGE_KEY}:pre-server-recovery`;
   const LATEST_LOCAL_RECOVERY_KEY = `${STORAGE_KEY}:latest-local-recovery`;
@@ -110,6 +112,8 @@
   let arcade = { running: false, frame: 0, startedAt: 0, lastSpawn: 0, score: 0, frozenUntil: 0, freezeStartedAt: 0, pausedMs: 0, objects: [], effects: [], lastTime: 0, sessionId: null };
   let arcadeCanvasWidth = 0;
   let economyCommandInFlight = false;
+  let stateRevision = -1;
+  let ticketRevision = -1;
   let pendingEconomyRequest = null;
   let referralInfo = null;
   let referralLoading = false;
@@ -119,7 +123,10 @@
     if (savedRequest && typeof savedRequest.signature === 'string' &&
         typeof savedRequest.requestId === 'string' &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(savedRequest.requestId)) {
-      pendingEconomyRequest = savedRequest;
+      const signature = JSON.parse(savedRequest.signature);
+      if (Array.isArray(signature) && signature.length === 2 && typeof signature[0] === 'string' &&
+          signature[1] && typeof signature[1] === 'object' && !Array.isArray(signature[1]) &&
+          JSON.stringify(signature) === savedRequest.signature) pendingEconomyRequest = savedRequest;
     }
   } catch { /* Ignore an unreadable pending-request cache. */ }
   let saveVersion = 0;
@@ -261,19 +268,50 @@
     saveTimer = setTimeout(flushCloudSave, delay);
   }
   async function postToCloud(payload) {
-    const response = await fetch(CLOUD_URL, {
-      method: 'POST', headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    const responseText = await response.text();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    let response, responseText;
+    try {
+      response = await fetch(CLOUD_URL, {
+        method: 'POST', headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload), signal: controller.signal
+      });
+      responseText = await response.text();
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error('Request timed out. Try again.');
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
     let result = {};
     try { result = responseText ? JSON.parse(responseText) : {}; } catch { result = { message: responseText }; }
     if (!response.ok) {
-      const error = new Error(typeof result.error === 'string' ? result.error : `HTTP ${response.status}`);
+      const error = new Error(response.status === 401 ? SESSION_EXPIRED : typeof result?.error === 'string' ? result.error : `HTTP ${response.status}`);
       error.status = response.status;
       throw error;
     }
+    if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('Invalid server response');
     return result;
+  }
+  function applyServerState(result, initial = false) {
+    const snapshot = result.server_mode === true ? result.game_state : result.state;
+    const revision = result.revision;
+    if (!Number.isSafeInteger(revision) || revision < 0 || snapshot?.schemaVersion !== 6 ||
+        !Number.isSafeInteger(snapshot.balance) || snapshot.balance < 0 || !Array.isArray(snapshot.activeBatches)) {
+      throw new Error('Invalid server snapshot');
+    }
+    if (revision >= ticketRevision && Number.isSafeInteger(result.ticket_balance) && result.ticket_balance >= 0) {
+      setTicketBalance(result.ticket_balance);
+      ticketRevision = revision;
+    }
+    if (revision < stateRevision) return;
+    state = normalizeState(snapshot);
+    stateRevision = revision;
+    if (!initial) {
+      saveLocalState();
+      render();
+      setSyncStatus('Synced', 'ok');
+    }
   }
   async function runEconomyCommand(command, args = {}) {
     if (!serverEconomyEnabled || economyCommandInFlight) return null;
@@ -289,25 +327,19 @@
     economyCommandInFlight = true;
     try {
       const result = await postToCloud({
-        action: 'economy', command, requestId: pendingEconomyRequest.requestId,
-        initData: telegramInitData, ...args
+        ...args, action: 'economy', command, requestId: pendingEconomyRequest.requestId,
+        initData: telegramInitData
       });
+      applyServerState(result);
       pendingEconomyRequest = null;
       try { localStorage.removeItem(PENDING_ECONOMY_KEY); } catch { /* Ignore storage cleanup failures. */ }
-      if (result.state && typeof result.state === 'object') {
-        state = normalizeState(result.state);
-        saveLocalState();
-        render();
-        setSyncStatus('Synced', 'ok');
-      }
-      if (result.ticket_balance !== undefined) setTicketBalance(result.ticket_balance);
       if (result.ok !== true) {
         toast('That action could not be completed. Please try again.');
         return result;
       }
       return result;
     } catch (error) {
-      if (error.status && error.status < 500) {
+      if ([400, 409, 422].includes(error.status)) {
         pendingEconomyRequest = null;
         try { localStorage.removeItem(PENDING_ECONOMY_KEY); } catch { /* Ignore storage cleanup failures. */ }
       }
@@ -315,10 +347,7 @@
         try {
           const refreshed = await postToCloud({ action: 'load', initData: telegramInitData });
           if (refreshed.server_mode === true && refreshed.game_state && typeof refreshed.game_state === 'object') {
-            state = normalizeState(refreshed.game_state);
-            saveLocalState();
-            render();
-            setSyncStatus('Synced', 'ok');
+            applyServerState(refreshed);
             toast('Game day refreshed. Try that action again.');
             return null;
           }
@@ -326,8 +355,8 @@
           console.error('[Pelmeni Clicker] Could not refresh server state.', refreshError.message);
         }
       }
-      setSyncStatus('Offline · saved on this device', 'error');
-      toast('Could not reach the game server. Try again.');
+      setSyncStatus(error.status === 401 ? SESSION_EXPIRED : pendingEconomyRequest ? 'Awaiting confirmation' : 'Not synced', 'error');
+      toast(error.status === 401 ? SESSION_EXPIRED : pendingEconomyRequest ? 'Retry the action or reopen the game to confirm.' : 'Action declined. Refresh and try again.');
       console.error('[Pelmeni Clicker] Economy command failed.', error.message);
       return null;
     } finally {
@@ -345,6 +374,11 @@
       setSyncStatus('Synced', 'ok');
       console.info('[Pelmeni Clicker] Cloud sync saved.');
     } catch (error) {
+      if (error.status === 401) {
+        cloudSyncEnabled = false;
+        setSyncStatus(SESSION_EXPIRED, 'error');
+        return;
+      }
       setSyncStatus('Saved on this device · sync retrying', 'error');
       console.error('[Pelmeni Clicker] Cloud sync error; progress remains saved locally.', error.message);
       clearTimeout(retryTimer);
@@ -369,13 +403,12 @@
       return;
     }
     setSyncStatus('Loading cloud save…', 'loading');
-    const cachedLocalSave = localStorage.getItem(STORAGE_KEY);
     try {
+      const cachedLocalSave = localStorage.getItem(STORAGE_KEY);
       const result = await postToCloud({ action: 'load', initData: telegramInitData, clientProtocolVersion: 1, hasLocalSave: cachedLocalSave !== null });
       if (!Object.prototype.hasOwnProperty.call(result, 'game_state')) throw new Error('Unexpected load response: expected a game_state field.');
       serverEconomyEnabled = result.server_mode === true;
-      if (result.server_mode === true && result.ticket_balance !== undefined) setTicketBalance(result.ticket_balance);
-      if (serverEconomyEnabled && cachedLocalSave !== null) {
+      if (serverEconomyEnabled && cachedLocalSave !== null && localStorage.getItem(`${STORAGE_KEY}:server-managed`) !== '1') {
         try {
           if (localStorage.getItem(PRE_SERVER_RECOVERY_KEY) === null) {
             localStorage.setItem(PRE_SERVER_RECOVERY_KEY, cachedLocalSave);
@@ -391,7 +424,10 @@
           throw new Error('local_recovery_copy_failed');
         }
       }
-      if (result.game_state === null) {
+      if (serverEconomyEnabled) {
+        applyServerState(result, true);
+        try { localStorage.setItem(`${STORAGE_KEY}:server-managed`, '1'); } catch {}
+      } else if (result.game_state === null) {
         state = loadLocalState();
         cloudSyncEnabled = true;
         console.info('[Pelmeni Clicker] No cloud save found; local progress queued for upload.');
@@ -416,14 +452,28 @@
       }
     } catch (error) {
       serverEconomyEnabled = false;
-      state = loadLocalState(); stateReady = true; cloudSyncEnabled = false;
-      applyDailyState(); ensureAchievements(); state.joinedAt ||= new Date().toISOString(); saveLocalState();
-      setSyncStatus(error.message === 'local_progress_review_required' ? 'Local progress needs review' : error.message === 'local_recovery_copy_failed' ? 'Local recovery copy failed' : 'Offline · saved on this device', 'error');
-      console.error('[Pelmeni Clicker] Cloud load/sync error; using local progress. Check the Edge Function response and network.', error.message);
+      stateReady = false;
+      cloudSyncEnabled = false;
+      const loading = $('loadingScreen');
+      loading.querySelector('strong').textContent = 'Progress not loaded';
+      loading.querySelector('span').textContent = error.status === 401 ? SESSION_EXPIRED
+        : error.message === 'local_progress_review_required' ? 'Your local save needs review. Contact support before continuing.'
+        : error.message === 'local_recovery_copy_failed' ? 'Could not back up your progress. Check device storage.'
+        : 'Check your connection and try again. Your save has not been replaced.';
+      $('retryLoad').hidden = error.status === 401;
+      $('retryLoad').onclick = () => location.reload();
+      return;
     }
     render();
     revealInitializedApp();
-    if (serverEconomyEnabled) loadReferralInfo();
+    if (serverEconomyEnabled) {
+      loadReferralInfo();
+      restoreArcadeReward();
+      if (pendingEconomyRequest) {
+        const [command, args] = JSON.parse(pendingEconomyRequest.signature);
+        runEconomyCommand(command, args);
+      }
+    }
   }
   function setSyncStatus(message, status) {
     const badge = $('syncStatus');
@@ -535,15 +585,15 @@
     el.textContent = window.PelmeniI18n.translate(message); el.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
   }
-  function utcDateLabel() { return new Intl.DateTimeFormat(window.PelmeniI18n.language, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date()); }
-  function legacySecondsOff() { return (state.equipped.includes('blue-tile') ? 3 : 0) + (state.equipped.includes('wooden-spoon') ? 3 : 0); }
-  function cookDurationMs() { return TEST_COOK_DURATION_MS ?? rules.cookDuration(state.upgradeLevels, legacySecondsOff()); }
+  function cookDurationMs() { return TEST_COOK_DURATION_MS ?? rules.cookDuration(state.upgradeLevels, state.equipped); }
   function capacity() { return state.equipped.includes('second-pot') ? 2 : 1; }
   function formatCookDurationLabel(ms) {
-    const totalMinutes = Math.round(ms / 60_000);
+    const totalMinutes = Math.floor(ms / 60_000);
+    const seconds = Math.floor(ms / 1000) % 60;
     const hours = Math.floor(totalMinutes / 60);
     const minutes = totalMinutes % 60;
-    return hours ? `${hours} h${minutes ? ` ${minutes} min` : ''}` : `${minutes} min`;
+    const label = hours ? `${hours} h${minutes ? ` ${minutes} min` : ''}` : `${minutes} min`;
+    return seconds ? `${label} ${seconds} s` : label;
   }
   function batchForPot(pot) { return state.activeBatches.find(batch => batch.pot === pot) || null; }
   function firstReadyBatch() { return state.activeBatches.filter(batch => Date.now() >= batch.endsAt).sort((a, b) => a.endsAt - b.endsAt)[0] || null; }
@@ -663,7 +713,6 @@
     if (serverEconomyEnabled) {
       runEconomyCommand('claim_streak').then(result => {
         if (result?.operation?.status === 'applied') {
-          setTicketBalance(result.ticket_balance ?? ticketBalance + (result.operation.result.tickets || 0));
           toast(`Streak reward: +${result.operation.result.dumplings} dumplings and ${result.operation.result.tickets || 0} ticket(s).`);
           renderDailyTasks();
         }
@@ -710,8 +759,8 @@
   function legacyUpgradeIcon(id) {
     const icons = {
       'herb-pot': '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 26h18l-2 16H17z" fill="#c9824b" stroke="#f1c779"/><path d="M24 27V13m0 8-8-7m8 10 8-9" fill="none" stroke="#55bb75"/><circle cx="24" cy="11" r="4" fill="#d8a7f0" stroke="#f1c779"/><path d="M15 14c-4-2-5-6-2-8 4 0 7 3 7 7m12 0c0-4 3-7 7-7 2 3 1 7-3 9" fill="#77cf88" stroke="#a9e2aa" stroke-width="1.6"/></svg>',
-      'blue-tile': '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 7h15v15H7zM26 7h15v15H26zM7 26h15v15H7zM26 26h15v15H26z" fill="#4b9ec6" stroke="#bdeaff"/><path d="M10 10h9v9h-9zm19 0h9v9h-9zM10 29h9v9h-9zm19 0h9v9h-9z" fill="#72c2e5" stroke="none"/></svg>',
-      'wooden-spoon': '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 8c-5 0-8 4-8 9 0 5 4 9 9 9s9-4 9-9c0-5-4-9-10-9Z" fill="#c98746" stroke="#ffcf82"/><path d="m20 23 18 18c2 2 5-1 3-3L23 20" fill="#c98746" stroke="#ffcf82"/><path d="M12 12c-2 2-2 5 0 7" fill="none" stroke="#ffe0aa" stroke-width="1.5"/></svg>',
+      'blue-tile': '<svg viewBox="0 0 48 48" aria-hidden="true"><use href="#delftPanel" width="48" height="48"/></svg>',
+      'wooden-spoon': '<svg viewBox="0 0 48 48" aria-hidden="true"><use href="#carvedSpoon" x="15" width="18" height="48" transform="rotate(-38 24 24)"/></svg>',
       'second-pot': '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 22h36v19H6z" fill="#3985bb" stroke="#bdeaff"/><path d="M10 27h28M12 34h24" fill="none" stroke="#d2f0ff" stroke-width="1.5"/><ellipse cx="15" cy="18" rx="8" ry="5" fill="#18334d" stroke="#f1c779"/><ellipse cx="33" cy="18" rx="8" ry="5" fill="#18334d" stroke="#f1c779"/><ellipse cx="15" cy="18" rx="4" ry="2" fill="none" stroke="#ffcf79" stroke-width="1.4"/><ellipse cx="33" cy="18" rx="4" ry="2" fill="none" stroke="#ffcf79" stroke-width="1.4"/><path d="M15 12c-4-4 3-5 0-9 6 4 3 7 0 9Zm18 0c-4-4 3-5 0-9 6 4 3 7 0 9Z" fill="#ff9d45" stroke="#ffd17a" stroke-width="1.2" stroke-linejoin="round"/></svg>'
     };
     return icons[id] || '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16"/><path d="M24 13v22M13 24h22"/></svg>';
@@ -726,21 +775,16 @@
       const isStove = item.id === 'good-stove';
       const currentDuration = cookDurationMs();
       const nextLevels = { ...state.upgradeLevels, [item.id]: Math.min(item.maxLevel, level + 1) };
-      const nextDuration = isStove ? rules.cookDuration(nextLevels) : null;
+      const nextDuration = isStove ? rules.cookDuration(nextLevels, state.equipped) : null;
       const currentEffect = isStove
-        ? level === 0 ? formatCookDurationLabel(rules.BASE_COOK_MS) : `${formatCookDurationLabel(rules.BASE_COOK_MS)} → ${formatCookDurationLabel(currentDuration)}`
+        ? formatCookDurationLabel(currentDuration)
         : level === 0 ? 'Not active' : item.effect(level);
       const nextEffect = maxed ? 'Maximum reached' : isStove
-        ? `${formatCookDurationLabel(currentDuration)} → ${formatCookDurationLabel(nextDuration)}` : item.effect(level + 1);
+        ? formatCookDurationLabel(nextDuration) : item.effect(level + 1);
       const price = maxed ? '' : `<small class="upgrade-price"><span>COST</span>${dumplingIconMarkup('upgrade-price-icon')} <b>${cost}</b></small>${enough ? '' : `<small class="upgrade-shortfall">Need ${cost - state.balance} more</small>`}`;
       return `<article class="upgrade-card level-card ${maxed ? 'maxed' : enough ? 'can-buy' : 'cannot-buy'}" data-upgrade-id="${item.id}"><div class="upgrade-art level-upgrade-art">${kitchenUpgradeIcon(item.id)}</div><div class="upgrade-copy"><div class="upgrade-title-row"><h2>${item.name}</h2><span class="level-pill">Lv. ${level}/${item.maxLevel}</span></div><div class="upgrade-level-track" role="progressbar" aria-label="${item.name} level" aria-valuemin="0" aria-valuemax="${item.maxLevel}" aria-valuenow="${level}"><span style="width:${level / item.maxLevel * 100}%"></span></div><div class="upgrade-effect-pair ${isStove ? 'stove-effect-pair' : ''}"><div><small>NOW</small><b>${currentEffect}</b></div><div class="next-effect"><small>${maxed ? 'STATUS' : `NEXT · LV. ${level + 1}`}</small><b>${nextEffect}</b></div></div></div><div class="upgrade-purchase"><button class="upgrade-button" data-level-upgrade="${item.id}" type="button" aria-label="${maxed ? `${item.name}, maximum level` : `Upgrade ${item.name}`}" ${maxed || !enough ? 'disabled' : ''}>${maxed ? 'MAX' : 'Upgrade'}</button>${price}</div></article>`;
     }).join('');
-    const legacyItems = [
-      { id:'herb-pot', name:'Fresh herb pots', desc:'+2 dumplings with every collected batch.', effect:'+2 dumplings / batch', cost:100 },
-      { id:'blue-tile', name:'Blue kitchen tiles', desc:'Reduce cooking time by 3 seconds per batch.', effect:'−3 sec cooking time / batch', cost:50 },
-      { id:'wooden-spoon', name:'Carved wooden spoon', desc:'+3 dumplings per batch and reduce cooking time by 3 seconds.', effect:'+3 dumplings / batch · −3 sec cooking time', cost:200 },
-      ...rules.DECORATION_DEFINITIONS.map(item => ({ ...item, desc:item.description }))
-    ];
+    const legacyItems = rules.DECORATION_DEFINITIONS;
     const legacy = legacyItems.map(item => {
       const owned = state.upgrades.includes(item.id);
       const equipped = state.equipped.includes(item.id);
@@ -748,10 +792,19 @@
       const actionLabel = owned ? equipped ? 'REMOVE' : 'EQUIP' : 'Get';
       const price = owned ? `<small class="upgrade-owned-state ${equipped ? 'is-equipped' : ''}">${equipped ? 'Equipped' : 'In your kitchen'}</small>`
         : `<small class="upgrade-price"><span>COST</span>${dumplingIconMarkup('upgrade-price-icon')} <b>${item.cost}</b></small>${enough ? '' : `<small class="upgrade-shortfall">Need ${item.cost - state.balance} more</small>`}`;
-      return `<article class="upgrade-card legacy-card ${equipped ? 'equipped' : ''} ${!owned && enough ? 'can-buy' : ''}"><div class="upgrade-art decor-upgrade-art decor-icon-${item.id}">${legacyUpgradeIcon(item.id)}</div><div class="upgrade-copy"><div class="upgrade-title-row"><h2>${item.name}</h2></div><p>${item.desc}</p><small class="upgrade-effect">${item.effect}</small></div><div class="upgrade-purchase"><button class="upgrade-button" data-upgrade="${item.id}" type="button" aria-label="${owned ? actionLabel + ' ' + item.name : `Get ${item.name}`}" ${!owned && !enough ? 'disabled' : ''}>${actionLabel}</button>${price}</div></article>`;
+      return `<article class="upgrade-card legacy-card ${equipped ? 'equipped' : ''} ${!owned && enough ? 'can-buy' : ''}"><div class="upgrade-art decor-upgrade-art decor-icon-${item.id}">${legacyUpgradeIcon(item.id)}</div><div class="upgrade-copy"><div class="upgrade-title-row"><h2>${item.name}</h2></div><p>${item.description}</p><small class="upgrade-effect">${item.effect}</small></div><div class="upgrade-purchase"><button class="upgrade-button" data-upgrade="${item.id}" type="button" aria-label="${owned ? actionLabel + ' ' + item.name : `Get ${item.name}`}" ${!owned && !enough ? 'disabled' : ''}>${actionLabel}</button>${price}</div></article>`;
     }).join('');
     const ownedExtras = legacyItems.filter(item => state.upgrades.includes(item.id)).length;
-    container.innerHTML = `<div class="upgrade-group-heading"><div><span>COOKING</span><h2>Improve every batch</h2></div><small>${rules.UPGRADE_DEFINITIONS.length} upgrades</small></div><div class="upgrade-card-list">${cards}</div><section class="upgrade-extras"><div class="upgrade-extra-heading"><div><span>ONE-TIME UPGRADES</span><h2>Kitchen gear</h2></div><small>${ownedExtras}/${legacyItems.length} owned</small></div><div class="upgrade-card-list">${legacy}</div></section>`;
+    const showGear = document.querySelector('[aria-controls="gear"]').getAttribute('aria-pressed') === 'true';
+    container.innerHTML = `
+      <section id="tools" ${showGear ? 'hidden' : ''}>
+        <div class="upgrade-group-heading"><h2>Improve every batch</h2><small>${rules.UPGRADE_DEFINITIONS.length} upgrades</small></div>
+        <div class="upgrade-card-list">${cards}</div>
+      </section>
+      <section id="gear" class="upgrade-extras" ${showGear ? '' : 'hidden'}>
+        <div class="upgrade-extra-heading"><h2>One-time upgrades</h2><small>${ownedExtras}/${legacyItems.length} owned</small></div>
+        <div class="upgrade-card-list">${legacy}</div>
+      </section>`;
   }
   function renderDailyTasks() {
     const today = nowDay();
@@ -778,6 +831,10 @@
     $('claimStreakButton').classList.toggle('streak-reward-claimed', rewardClaimedToday && !clockBehind);
     updateStreakCountdown();
     const tasks = dailyTaskSet();
+    const finished = tasks.filter(task => task.claimed || task.progress >= task.goal).length;
+    $('dailySummary').textContent = `Today · ${finished} of ${tasks.length} complete`;
+    const priority = task => task.claimed ? 2 : task.progress >= task.goal ? 0 : 1;
+    tasks.sort((first, second) => priority(first) - priority(second));
     const nextLevel = Array.from({ length: 9 }, (_, index) => index + 2).find(level => !state.levelClaims.includes(level));
     if (nextLevel) {
       const threshold = rules.LEVEL_THRESHOLDS[nextLevel - 1];
@@ -785,12 +842,12 @@
     }
     $('taskList').innerHTML = tasks.map(task => {
       const complete = task.progress >= task.goal;
-      const label = task.claimed ? task.auto ? 'Added today' : 'Collected' : complete ? 'Collect reward' : `${task.progress}/${task.goal}`;
+      const label = task.claimed ? task.auto ? 'Added today' : 'Collected' : complete ? 'Collect reward' : 'In progress';
       const progressPercent = Math.min(100, task.progress / task.goal * 100);
       const progressLabel = task.levelTask ? `${task.progress.toLocaleString('en-US')} / ${task.goal.toLocaleString('en-US')} total score` : complete ? task.claimed ? 'Reward collected' : 'Complete · reward ready' : `${task.progress.toLocaleString('en-US')} / ${task.goal.toLocaleString('en-US')}`;
-      return `<article class="task-card ${task.claimed || complete ? 'task-complete' : ''}"><div class="task-icon" aria-hidden="true">${taskIllustration(task)}</div><div class="task-copy"><span class="task-tag">${task.levelTask ? 'LEVEL MILESTONE' : `DAILY · ${utcDateLabel()}`}</span><h2>${task.title}</h2><p>${task.description}</p><div class="task-progress" role="progressbar" aria-label="${task.title}" aria-valuemin="0" aria-valuemax="${task.goal}" aria-valuenow="${Math.min(task.progress, task.goal)}"><span style="width:${progressPercent}%"></span></div><small>${progressLabel}</small></div><div class="task-reward"><b>${task.auto ? 'AUTO' : `+${task.reward}`}</b><small>${task.auto ? 'visit' : 'dumplings'}</small><button class="task-claim" type="button" data-claim-task="${task.id}" ${task.claimed || !complete || task.auto ? 'disabled' : ''}>${label}</button></div></article>`;
+      return `<article class="task-card ${task.claimed || complete ? 'task-complete' : ''}"><div class="task-icon" aria-hidden="true">${taskIllustration(task)}</div><div class="task-copy"><span class="task-tag">${task.levelTask ? 'LEVEL MILESTONE' : 'DAILY'}</span><h2>${task.title}</h2><p>${task.description}</p><div class="task-progress" role="progressbar" aria-label="${task.title}" aria-valuemin="0" aria-valuemax="${task.goal}" aria-valuenow="${Math.min(task.progress, task.goal)}"><span style="width:${progressPercent}%"></span></div><small>${progressLabel}</small></div><div class="task-reward"><b>${task.auto ? 'AUTO' : `+${task.reward}`}</b><small>${task.auto ? 'visit' : 'dumplings'}</small><button class="task-claim" type="button" data-claim-task="${task.id}" ${task.claimed || !complete || task.auto ? 'disabled' : ''}>${label}</button></div></article>`;
     }).join('');
-    $('taskDot').hidden = !tasks.some(task => task.progress >= task.goal && !task.claimed && !task.auto);
+    $('taskDot').hidden = !canClaimToday && !tasks.some(task => task.progress >= task.goal && !task.claimed && !task.auto);
     setTicketBalance(ticketBalance);
   }
   function drawArcade(now) {
@@ -883,6 +940,19 @@
       arcade.frame = requestAnimationFrame(drawArcade);
     }
   }
+  function restoreArcadeReward() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PENDING_ARCADE_KEY));
+      if (!saved || typeof saved.sessionId !== 'string' || !Number.isSafeInteger(saved.score) || saved.score < 0 || saved.score > 80) return;
+      arcade.sessionId = saved.sessionId;
+      arcade.score = saved.score;
+      finishArcade();
+    } catch {}
+  }
+  function clearArcadeReward() {
+    arcade.sessionId = null;
+    try { localStorage.removeItem(PENDING_ARCADE_KEY); } catch {}
+  }
   async function finishArcade() {
     arcade.running = false; cancelAnimationFrame(arcade.frame); $('arcadeFreezeOverlay').hidden = true;
     arcade.objects = []; arcade.effects = [];
@@ -899,9 +969,9 @@
     $('arcadeRetrySaveButton').hidden = true;
     try {
       if (serverEconomyEnabled && arcade.sessionId) {
-        const result = await postToCloud({ action: 'finish_arcade', initData: telegramInitData, sessionId: arcade.sessionId, score: arcade.score });
-        if (result.ok !== true || !result.state) throw new Error(result.error || 'Arcade reward unavailable');
-        state = normalizeState(result.state); saveLocalState(); render();
+        try { localStorage.setItem(PENDING_ARCADE_KEY, JSON.stringify({ sessionId: arcade.sessionId, score: arcade.score })); } catch {}
+        await retryArcadeSave();
+        return;
       } else {
         addDumplings(arcade.score); saveState(); render();
       }
@@ -927,22 +997,28 @@
     try {
       const result = await postToCloud({ action: 'finish_arcade', initData: telegramInitData, sessionId, score });
       if (result.ok !== true || !result.state) throw new Error(result.error || 'Arcade reward unavailable');
-      state = normalizeState(result.state); saveLocalState(); render();
-      arcade.sessionId = null;
-      $('arcadeResultTitle').textContent = 'Nice catching, chef!';
+      applyServerState(result);
+      clearArcadeReward();
+      $('arcadeResultTitle').textContent = score ? 'Nice catching, chef!' : 'Time for another round?';
       $('arcadeResultText').textContent = `${score} dumpling${score === 1 ? '' : 's'} added to your kitchen.`;
       $('arcadeResultStatus').textContent = 'Reward saved';
       $('arcadeRetrySaveButton').hidden = true;
       $('arcadeAgainButton').disabled = false;
     } catch (error) {
-      $('arcadeResultStatus').textContent = error.message;
+      const rejected = error.status === 400 || error.message === 'session_unavailable' || error.message === 'invalid_score';
+      if (rejected) clearArcadeReward();
+      $('arcadeResultTitle').textContent = rejected ? 'Round unavailable' : 'Reward pending';
+      $('arcadeResultStatus').textContent = rejected ? 'Round expired or invalid. Start a new game.' : error.message;
+      $('arcadeRetrySaveButton').hidden = rejected;
+      $('arcadeAgainButton').disabled = !rejected;
+      if (!document.body.classList.contains('arcade-open')) toast(rejected ? 'Arcade round unavailable.' : 'Open Arcade to retry your reward.');
     } finally {
       $('arcadeRetrySaveButton').disabled = false;
     }
   }
   async function startArcade() {
     if (arcade.running) return;
-    if (serverEconomyEnabled && arcade.sessionId != null && !$('arcadeRetrySaveButton').hidden) return;
+    if (serverEconomyEnabled && arcade.sessionId != null) return;
     $('arcadeAgainButton').disabled = true;
     $('arcadeStartButton').disabled = true; $('arcadeStatus').textContent = 'Starting a free game…';
     let sessionId = null;
@@ -1049,12 +1125,12 @@
       : { id:'collect', title:variant.collectGoal > 1 ? 'Collect two fresh batches' : 'Collect a fresh batch', description:`Finish cooking and collect ${variant.collectGoal > 1 ? 'two batches' : 'one batch'} today.`, reward:5, progress:progress('collect'), claimed:state.dailyTasks.collect.claimed, goal:variant.collectGoal };
     const dumplingTask = variant.dumplingMode === 'batch-count'
       ? { id:'collect-dumplings', title:'Collect from two batches', description:'Collect finished batches twice today.', reward:10, progress:progress('collect-dumplings'), claimed:state.dailyTasks['collect-dumplings'].claimed, goal:variant.dumplingGoal }
-      : { id:'collect-dumplings', title:'Gather 30 dumplings', description:'Collect at least 30 dumplings from finished batches today.', reward:10, progress:progress('collect-dumplings'), claimed:state.dailyTasks['collect-dumplings'].claimed, goal:variant.dumplingGoal };
+      : { id:'collect-dumplings', title:`Gather ${variant.dumplingGoal} dumplings`, description:'Count dumplings from finished batches today.', reward:10, progress:progress('collect-dumplings'), claimed:state.dailyTasks['collect-dumplings'].claimed, goal:variant.dumplingGoal };
     const tasks = [
       { id:'cook', title:variant.cookGoal > 1 ? 'Start two batches' : 'Start a batch', description:`Put ${variant.cookGoal > 1 ? 'two batches' : 'a batch'} of dumplings on the stove today.`, reward:rules.DAILY_TASK_REWARDS.cook, progress:progress('cook'), claimed:state.dailyTasks.cook.claimed, goal:variant.cookGoal },
       collectTask,
       dumplingTask,
-      { id:'upgrade', title:'Improve your kitchen', description:'Buy one kitchen upgrade or decoration today.', reward:rules.DAILY_TASK_REWARDS.upgrade, progress:progress('upgrade'), claimed:state.dailyTasks.upgrade.claimed, goal:1 }
+      { id:'upgrade', title:'Kitchen practice', description:'Buy an upgrade or decoration, or collect two batches today.', reward:rules.DAILY_TASK_REWARDS.upgrade, progress:progress('upgrade'), claimed:state.dailyTasks.upgrade.claimed, goal:1 }
     ];
     const twoPotTask = state.dailyTasks['two-pots'];
     if (capacity() === 2 || twoPotTask.progress >= 1 || twoPotTask.claimed) tasks.push({ id:'two-pots', title:'Use both pots', description:'Start one cooking batch in each pot today.', reward:5, progress:progress('two-pots'), claimed:twoPotTask.claimed, goal:1 });
@@ -1171,13 +1247,30 @@
     $('progressTrack').style.visibility = batches.length === 0 ? 'hidden' : 'visible';
     $('progress').style.width = ready ? '100%' : displayBatch ? `${Math.min(100, Math.max(0, (Date.now() - displayBatch.startedAt) / displayBatch.durationMs * 100))}%` : '0%';
     $('chefMessage').textContent = readyCount > 1 ? 'Nice work, chef!' : ready ? 'Fresh dumplings!' : batches.length >= capacity() ? 'Smells good!' : batches.length ? 'Keep it simmering!' : 'Let’s make dumplings!';
-    $('cookHint').textContent = readyCount > 1 ? 'Collect either pot with its matching button.' : ready ? 'Collect the dumplings with the matching button.' : batches.length >= capacity() ? 'Collect each batch when it is ready.' : batches.length ? 'Start a batch in the other pot.' : `A fresh batch takes ${formatTime(cookDurationMs())}. You can close the app and return later.`;
-    const range = rules.batchDumplingRange(state.upgradeLevels, (state.equipped.includes('herb-pot') ? 2 : 0) + (state.equipped.includes('wooden-spoon') ? 3 : 0));
-    $('rewardNote').innerHTML = `<span>✦</span> <b>${range.min}–${range.max} dumplings</b> per batch`;
-    $('activeBatchList').innerHTML = '';
-    window.PelmeniI18n.apply($('gameCard'));
+    $('cookHint').textContent = ready ? 'Collect to free up the pot.' : batches.length >= capacity() ? 'Cooking continues while you’re away.' : batches.length ? 'The other pot is free.' : `${formatCookDurationLabel(cookDurationMs())} per batch · Cooks while you’re away`;
+  }
+  function renderLevelProgress() {
+    const level = rules.playerLevel(state.score);
+    const start = rules.LEVEL_THRESHOLDS[level - 1];
+    const next = rules.LEVEL_THRESHOLDS[level];
+    const fraction = next ? (state.score - start) / (next - start) : 1;
+    const label = next ? `${(next - state.score).toLocaleString('en-US')} points to level ${level + 1}` : 'Maximum level reached';
+    $('kitchenLevel').textContent = `PLAYER LEVEL ${level}`;
+    $('profileKitchenLevel').textContent = level;
+    $('scoreFill').style.width = `${fraction * 100}%`;
+    $('scoreGoal').textContent = label;
+    $('profileGoal').textContent = label;
+    $('profileProgress').value = fraction;
+    $('levelLink').setAttribute('aria-label', `${label}. View tasks and rewards`);
   }
   function render() {
+    const range = rules.batchDumplingRange(state.upgradeLevels, rules.decorationBonus(state.equipped));
+    const duration = cookDurationMs();
+    $('nextCookTime').textContent = formatCookDurationLabel(duration);
+    const saving = Math.round(100 * (1 - duration / rules.BASE_COOK_MS)) + '%';
+    $('timeSavings').textContent = saving + ' saved';
+    $('kitchenSaving').textContent = saving;
+    $('batchRange').textContent = `${range.min}–${range.max}`;
     $('balance').textContent = state.balance.toLocaleString('en-US');
     $('upgradeBalance').textContent = state.balance.toLocaleString('en-US');
     $('leaderScore').textContent = `${state.score.toLocaleString('en-US')} points`;
@@ -1190,11 +1283,11 @@
     renderProfileReferralStats();
     $('profileAchievementsCount').textContent = achievementDefinitions.filter(item => state.achievements.includes(item.id)).length.toLocaleString('en-US');
     $('profileAchievementClaimsCount').textContent = achievementDefinitions.filter(item => state.achievementClaims.includes(item.id)).length.toLocaleString('en-US');
-    $('profileKitchenLevel').textContent = rules.playerLevel(state.score);
+    renderLevelProgress();
     $('profileUpgradeCount').textContent = totalUpgradeLevels() + state.upgrades.length;
     $('joinedDate').textContent = state.joinedAt ? new Intl.DateTimeFormat(window.PelmeniI18n.language, { dateStyle: 'medium' }).format(new Date(state.joinedAt)) : 'Today';
-    $('kitchenLevel').textContent = `PLAYER LEVEL ${rules.playerLevel(state.score)}`;
-    $('lastBatchText').textContent = state.lastBatchReward ? `Last batch: +${state.lastBatchReward.dumplings} dumplings.` : 'Your first batch is waiting to be cooked.';
+    $('lastBatchText').hidden = !state.lastBatchReward;
+    $('lastBatchText').textContent = state.lastBatchReward ? `Last batch +${state.lastBatchReward.dumplings}` : '';
     $('kitchenArt').classList.toggle('decor-herb-pot', state.equipped.includes('herb-pot'));
     $('kitchenArt').classList.toggle('decor-blue-tile', state.equipped.includes('blue-tile'));
     $('kitchenArt').classList.toggle('decor-wooden-spoon', state.equipped.includes('wooden-spoon'));
@@ -1240,10 +1333,12 @@
       runEconomyCommand('collect_batch', { batchId: id }).then(result => {
         if (result?.operation?.status === 'applied') {
           playDumplingCollection(batch.pot);
+          const ticketReward = result.operation.result.tickets || 0;
+          const ticketMessage = ticketReward > 0 ? ' A bonus ticket dropped!' : '';
           if (result.operation.result.referral?.status === 'rewarded') {
-            toast('Your first batch is complete. You and your inviter received 50 dumplings each.');
+            toast(`Your first batch is complete. You and your inviter received 50 dumplings each.${ticketMessage}`);
             loadReferralInfo();
-          } else toast(`Collected ${result.operation.result.dumplings} dumplings.`);
+          } else toast(`Collected ${result.operation.result.dumplings} dumplings.${ticketMessage}`);
         }
       });
       return true;
@@ -1251,9 +1346,11 @@
     const batch = state.activeBatches.find(item => item.id === id);
     if (!batch || Date.now() < batch.endsAt) return false;
     playDumplingCollection(batch.pot);
-    const oldBonus = (state.equipped.includes('herb-pot') ? 2 : 0) + (state.equipped.includes('wooden-spoon') ? 3 : 0);
-    const reward = rules.batchDumplingReward(10 + Math.floor(Math.random() * 6), state.upgradeLevels, oldBonus);
+    const bonus = rules.decorationBonus(state.equipped);
+    const reward = rules.batchDumplingReward(10 + Math.floor(Math.random() * 6), state.upgradeLevels, bonus);
+    const ticketReward = Math.random() < 0.1;
     addDumplings(reward);
+    if (ticketReward) setTicketBalance(ticketBalance + 1);
     state.batches++;
     state.taskBatches++;
     markTaskProgress('collect');
@@ -1265,7 +1362,7 @@
     state.activeBatches = state.activeBatches.filter(item => item.id !== id);
     syncLegacyBatchFields();
     const unlocked = ensureAchievements(); saveState(); render();
-    toast(`Collected ${reward} dumplings.`);
+    toast(`Collected ${reward} dumplings.${ticketReward ? ' A bonus ticket dropped!' : ''}`);
     scheduleAchievementNotice(unlocked);
     return true;
   }
@@ -1318,7 +1415,7 @@
     }
     const legacyButton = event.target.closest('[data-upgrade]');
     if (!legacyButton) return;
-    const item = { 'herb-pot': ['Fresh herb pots',100], 'blue-tile': ['Blue kitchen tiles',50], 'wooden-spoon': ['Carved wooden spoon',200], 'second-pot': ['Second Pot',1500] }[legacyButton.dataset.upgrade];
+    const item = rules.DECORATION_DEFINITIONS.find(entry => entry.id === legacyButton.dataset.upgrade);
     if (!item) return;
     const id = legacyButton.dataset.upgrade;
     if (serverEconomyEnabled) {
@@ -1329,7 +1426,7 @@
         });
       } else {
         runEconomyCommand('purchase_decoration', { decorationId: id }).then(result => {
-          if (result?.operation?.status === 'applied') toast(`${item[0]} added to your kitchen.`);
+          if (result?.operation?.status === 'applied') toast(`${item.name} added to your kitchen.`);
         });
       }
       return;
@@ -1339,9 +1436,9 @@
       state.equipped = removing ? state.equipped.filter(value => value !== id) : [...state.equipped, id];
       saveState(); render(); toast(removing ? 'Decoration removed.' : 'Decoration equipped.'); return;
     }
-    if (state.balance < item[1]) return;
-    state.balance -= item[1]; state.upgrades.push(id); state.equipped.push(id);
-    markTaskProgress('upgrade'); const unlocked = ensureAchievements(); saveState(); render(); toast(`${item[0]} added to your kitchen.`); scheduleAchievementNotice(unlocked);
+    if (state.balance < item.cost) return;
+    state.balance -= item.cost; state.upgrades.push(id); state.equipped.push(id);
+    markTaskProgress('upgrade'); const unlocked = ensureAchievements(); saveState(); render(); toast(`${item.name} added to your kitchen.`); scheduleAchievementNotice(unlocked);
   });
   $('taskList').addEventListener('click', event => {
     const button = event.target.closest('[data-claim-task]');
@@ -1393,19 +1490,36 @@
   window.addEventListener('resize', () => { if (!arcade.running) drawArcade(performance.now()); });
   $('copyReferralLink').addEventListener('click', copyReferralLink);
   $('shareReferralLink').addEventListener('click', shareReferralLink);
-  document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => {
-    const tab = button.dataset.tab;
+  function selectSection(button) {
+    for (const option of button.parentElement.querySelectorAll('button')) {
+      option.setAttribute('aria-pressed', String(option === button));
+      $(option.getAttribute('aria-controls')).hidden = option !== button;
+    }
+    if (!button.closest('.screen').classList.contains('active')) return;
+    if (button.getAttribute('aria-controls') === 'friends' && serverEconomyEnabled) loadReferralInfo();
+  }
+  document.querySelectorAll('.section-switch button').forEach(button => {
+    button.addEventListener('click', () => selectSection(button));
+  });
+  function openScreen(tab) {
     document.body.classList.remove('arcade-open');
     document.querySelectorAll('.nav-item').forEach(item => {
-      const selected = item === button;
+      const selected = item.dataset.tab === tab;
       item.classList.toggle('selected', selected);
       if (selected) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     });
     document.querySelectorAll('.screen').forEach(screen => screen.classList.toggle('active', screen.dataset.screen === tab));
-    if (tab === 'tasks' && serverEconomyEnabled) loadReferralInfo();
+    if (tab === 'tasks') selectSection(document.querySelector('[aria-controls="daily"]'));
     window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  }));
+  }
+  document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => openScreen(button.dataset.tab)));
+  $('levelLink').addEventListener('click', () => openScreen('tasks'));
+  $('viewProgress').addEventListener('click', () => openScreen('profile'));
+  document.querySelector('.brand').addEventListener('click', event => {
+    event.preventDefault();
+    openScreen('kitchen');
+  });
   try {
     if (typeof telegramWebApp?.ready === 'function') telegramWebApp.ready();
     if (typeof telegramWebApp?.expand === 'function') telegramWebApp.expand();

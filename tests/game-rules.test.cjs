@@ -64,12 +64,17 @@ test('new batches use a twelve-hour base cooking duration', () => {
   assert.equal(rules.cookDuration({}), 12 * 60 * 60 * 1000);
 });
 
-test('each stove level reduces cooking by five percent and level ten is exactly six hours', () => {
-  assert.deepEqual(Array.from({ length: 11 }, (_, level) => rules.cookDuration({ 'good-stove': level })), [
-    43200000, 41040000, 38880000, 36720000, 34560000, 32400000,
-    30240000, 28080000, 25920000, 23760000, 21600000
-  ]);
-  assert.equal(rules.cookDuration({ 'good-stove': 10 }, 10), 6 * 60 * 60 * 1000);
+test('stove and equipped gear reduce the base time by at most half', () => {
+  for (let level = 0; level <= 10; level++) {
+    const levels = { 'good-stove': level };
+    const duration = 43200000 - level * 1728000;
+    assert.equal(rules.cookDuration(levels), duration);
+    for (const id of ['blue-tile', 'wooden-spoon']) {
+      assert.equal(rules.cookDuration(levels, [id, id]), duration - 2160000);
+    }
+    assert.equal(rules.cookDuration(levels, ['blue-tile', 'wooden-spoon']), duration - 4320000);
+  }
+  assert.equal(rules.cookDuration({ 'good-stove': 11 }, rules.DECORATION_DEFINITIONS.map(item => item.id)), 21600000);
 });
 
 test('all ten upgrade levels use the approved prices and exact category totals', () => {
@@ -102,12 +107,9 @@ test('decoration prices match in the rules, displayed cards, and purchase handle
   const fs = require('node:fs');
   const path = require('node:path');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-  const displayedPrices = Object.fromEntries([...app.matchAll(/\{ id:'(herb-pot|blue-tile|wooden-spoon)',[^\n]*?cost:(\d+) \}/g)].map(([, id, cost]) => [id, Number(cost)]));
-  const purchasePrices = Object.fromEntries([...app.matchAll(/'(herb-pot|blue-tile|wooden-spoon|second-pot)': \['[^']+', ?(\d+)\]/g)].map(([, id, cost]) => [id, Number(cost)]));
-  assert.deepEqual(displayedPrices, { 'herb-pot': 100, 'blue-tile': 50, 'wooden-spoon': 200 });
+  const purchasePrices = Object.fromEntries(rules.DECORATION_DEFINITIONS.map(item => [item.id, item.cost]));
   assert.deepEqual(purchasePrices, { 'herb-pot': 100, 'blue-tile': 50, 'wooden-spoon': 200, 'second-pot': 1500 });
-  assert.match(app, /state\.balance < item\[1\]/);
-  assert.match(app, /state\.balance -= item\[1\]; state\.upgrades\.push\(id\)/);
+  assert.ok(app.includes('state.balance -= item.cost'));
   const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261029000000_server_economy.sql'), 'utf8');
   assert.match(sql, /v_cost := CASE v_id WHEN 'herb-pot' THEN 100 WHEN 'blue-tile' THEN 50 WHEN 'wooden-spoon' THEN 200 WHEN 'second-pot' THEN 1500 ELSE NULL END/);
 });
@@ -183,7 +185,7 @@ test('purchasing each existing upgrade changes only its configured effect', () =
     state.balance -= quote.cost;
     state.upgradeLevels[definition.id] = quote.level + 1;
   }
-  assert.equal(rules.cookDuration(state.upgradeLevels), 11.4 * 60 * 60 * 1000);
+  assert.equal(rules.cookDuration(state.upgradeLevels), 41472000);
   assert.equal(rules.batchDumplingReward(10, state.upgradeLevels), 12); // +1 pot, then +5% recipe rounded.
   assert.equal(rules.batchDumplingReward(15, state.upgradeLevels), 17);
 });
@@ -351,7 +353,7 @@ test('daily task variants rotate deterministically by UTC date without changing 
   assert.deepEqual(days.map(rules.dailyTaskVariantForDate), variants);
   assert.equal(rules.dailyTaskVariantForDate('2026-02-30'), null);
   assert.deepEqual(rules.DAILY_TASK_REWARDS, { cook: 10, upgrade: 15 });
-  assert.deepEqual(rules.DAILY_TASK_VARIANTS.classic, { cookGoal: 1, collectMode: 'collect', collectGoal: 1, dumplingMode: 'amount', dumplingGoal: 30 });
+  assert.deepEqual(rules.DAILY_TASK_VARIANTS.classic, { cookGoal: 1, collectMode: 'collect', collectGoal: 1, dumplingMode: 'amount', dumplingGoal: 10 });
 });
 
 test('daily task progress variants use existing starts, collections, and collected-batch counts', () => {
@@ -359,6 +361,11 @@ test('daily task progress variants use existing starts, collections, and collect
     cook: { progress: 2 }, collect: { progress: 1 }, 'collect-dumplings': { progress: 24 }, 'collect-two': { progress: 2 }
   };
   assert.equal(rules.dailyTaskProgress('cook', 'batch-focus', dailyTasks), 2);
+  for (const variant of Object.keys(rules.DAILY_TASK_VARIANTS)) {
+    assert.equal(rules.dailyTaskProgress('upgrade', variant, dailyTasks), 1);
+    assert.equal(rules.dailyTaskProgress('upgrade', variant, { 'collect-two': { progress: 1 } }), 0);
+    assert.equal(rules.dailyTaskProgress('upgrade', variant, { upgrade: { progress: 1 } }), 1);
+  }
   assert.equal(rules.dailyTaskProgress('collect', 'classic', dailyTasks), 1);
   assert.equal(rules.dailyTaskProgress('collect', 'kitchen-rhythm', dailyTasks), 1);
   assert.equal(rules.dailyTaskProgress('collect-dumplings', 'classic', dailyTasks), 24);
@@ -489,12 +496,10 @@ test('new batches use the standard formula while restored batches preserve their
   const path = require('node:path');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
   assert.match(app, /const TEST_COOK_DURATION_MS = null/);
-  assert.match(app, /return TEST_COOK_DURATION_MS \?\? rules\.cookDuration\(state\.upgradeLevels, legacySecondsOff\(\)\)/);
-  assert.match(app, /function legacySecondsOff\(\) \{ return \(state\.equipped\.includes\('blue-tile'\) \? 3 : 0\) \+ \(state\.equipped\.includes\('wooden-spoon'\) \? 3 : 0\); \}/);
+  assert.ok(app.includes('rules.cookDuration(state.upgradeLevels, state.equipped)'));
+  assert.ok(app.includes('rules.cookDuration(nextLevels, state.equipped)'));
   assert.match(app, /function startBatch\(pot = 1\)[\s\S]*?const durationMs = cookDurationMs\(\);[\s\S]*?endsAt: startedAt \+ durationMs/);
   assert.match(app, /const restoreBatchTimes = batch => \{[\s\S]*?if \(Number\.isSafeInteger\(batch\.durationMs\) && batch\.durationMs > 0\)[\s\S]*?endsAt: batch\.endsAt, durationMs: batch\.durationMs/);
-  assert.match(rules.cookDuration.toString(), /BASE_COOK_MS \* \(1 - reduction\)/);
-  // The current game-rules implementation accepts this legacy argument but does not apply it.
   assert.equal(rules.cookDuration({}, 6), 12 * 60 * 60 * 1000);
 });
 
@@ -620,7 +625,11 @@ test('profile statistics read existing save fields and achievements remain group
   assert.match(app, /\$\('profileCollectedBatches'\)\.textContent = state\.batches/);
   assert.match(app, /\$\('profileCurrentStreak'\)\.textContent = state\.streakCurrent/);
   assert.match(app, /\$\('profileBestStreak'\)\.textContent = state\.streakBest/);
-  assert.match(app, /\$\('profileInvitedFriends'\)\.textContent = '0'/);
+  const elements = { profileInvitedFriends: {}, profileInvitedFriendsNote: {} };
+  const context = { $: id => elements[id], referralInfo: { total_invited: 1234, pending_invited: 4, rewarded_invited: 1230 } };
+  require('node:vm').runInNewContext(app.match(/function renderProfileReferralStats\(\) \{[\s\S]*?\n  \}/)[0] + ';renderProfileReferralStats()', context);
+  assert.equal(elements.profileInvitedFriends.textContent, '1,234');
+  assert.equal(elements.profileInvitedFriendsNote.textContent, '4 waiting · 1230 completed');
   assert.match(app, /\$\('profileAchievementsCount'\).*achievementDefinitions\.filter/);
   assert.match(app, /\$\('profileAchievementClaimsCount'\).*achievementDefinitions\.filter/);
   const profile = html.slice(html.indexOf('id="screen-profile"'), html.indexOf('</section></main>'));
@@ -634,7 +643,7 @@ test('profile statistics read existing save fields and achievements remain group
     assert.ok(profile.includes(`id="${id}"`), `${id} should be rendered in the profile`);
   }
   assert.match(detailGrid, /<small>INVITED FRIENDS<\/small>[\s\S]*id="profileInvitedFriends"/);
-  assert.match(detailGrid, /Invite friends and track rewards/);
+  assert.match(detailGrid, /Open Tasks to load invite stats/);
   assert.doesNotMatch(profile, /profileLifetimeDumplings|profileDailyTasksCompleted|KITCHEN UPGRADE LEVELS/);
   const start = app.indexOf('const achievementGroups = ');
   const end = app.indexOf('\n  ];', start) + 5;
@@ -685,15 +694,12 @@ test('achievement groups are collapsible, default open for unclaimed rewards, an
   assert.match(css, /\.achievement-group-cards \.achievement-card\{[^}]*opacity:1/);
 });
 
-test('decoration descriptions match their existing batch and cook-time effects', () => {
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-  assert.match(app, /name:'Fresh herb pots', desc:'\+2 dumplings with every collected batch\.', effect:'\+2 dumplings \/ batch'/);
-  assert.match(app, /name:'Blue kitchen tiles', desc:'Reduce cooking time by 3 seconds per batch\.', effect:'−3 sec cooking time \/ batch'/);
-  assert.match(app, /name:'Carved wooden spoon', desc:'\+3 dumplings per batch and reduce cooking time by 3 seconds\.', effect:'\+3 dumplings \/ batch · −3 sec cooking time'/);
-  assert.match(app, /function legacySecondsOff\(\) \{ return \(state\.equipped\.includes\('blue-tile'\) \? 3 : 0\) \+ \(state\.equipped\.includes\('wooden-spoon'\) \? 3 : 0\); \}/);
-  assert.match(app, /const oldBonus = \(state\.equipped\.includes\('herb-pot'\) \? 2 : 0\) \+ \(state\.equipped\.includes\('wooden-spoon'\) \? 3 : 0\)/);
+test('equipped reward bonuses stack once and match the batch preview', () => {
+  assert.equal(rules.decorationBonus(['wooden-spoon', 'wooden-spoon']), 5);
+  assert.equal(rules.decorationBonus(['blue-tile']), 0);
+  const bonus = rules.decorationBonus(['herb-pot', 'wooden-spoon']);
+  assert.equal(bonus, 7);
+  assert.deepEqual(rules.batchDumplingRange({}, bonus), { min: 17, max: 22 });
 });
 
 test('motion and toast accessibility preserve state while respecting reduced motion', () => {
@@ -825,57 +831,15 @@ test('activated profiles use idempotent server commands instead of uploading eco
   assert.match(app, /LATEST_LOCAL_RECOVERY_KEY/);
 });
 
-test('Russian and Ukrainian translations cover visible UI, task copy, and achievement copy', () => {
+test('English UI works even when browser storage is blocked', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const vm = require('node:vm');
   const root = path.join(__dirname, '..');
   const i18n = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
-  const appSource = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-  assert.match(i18n, /function apply\(scope = null\)/, 'dynamic translations should support a scoped DOM update');
-  assert.match(appSource, /PelmeniI18n\.apply\(\$\('gameCard'\)\)/, 'the one-second timer should translate only the changing kitchen card');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<style[\s\S]*?<\/style>/gi, '');
-  const visibleText = [...html.matchAll(/>([^<>]+)</g)].map(match => match[1].trim()).filter(Boolean);
-  const ariaLabels = [...html.matchAll(/aria-label="([^"]+)"/g)].map(match => match[1]);
-  const achievements = [...fs.readFileSync(path.join(root, 'app.js'), 'utf8').matchAll(
-    /\{ id: '[^']+', title: '([^']+)', description: '([^']+)', condition: '([^']+)'/g
-  )].flatMap(match => match.slice(1));
-  const dynamicCopy = [
-    ...rules.UPGRADE_DEFINITIONS.flatMap(item => [item.name, item.description, item.effect(1), item.effect(item.maxLevel)]),
-    'Fresh herb pots', 'Blue kitchen tiles', 'Carved wooden spoon', 'Second Pot',
-    'Start a batch', 'Start two batches', 'Collect a fresh batch', 'Collect two fresh batches',
-    'Keep the kitchen rhythm', 'Collect from two batches', 'Gather 30 dumplings', 'Improve your kitchen', 'Use both pots',
-    'Put a batch of dumplings on the stove today.', 'Put two batches of dumplings on the stove today.',
-    'Start a batch and collect a finished batch today.', 'Collect finished batches twice today.',
-    'Collect at least 30 dumplings from finished batches today.', 'Buy one kitchen upgrade or decoration today.',
-    'Start one cooking batch in each pot today.', 'Collect 1 batch.', 'Collect 2 batches.',
-    '2,000 / 3,000 total score', 'DAILY · Nov 20', 'Daily streak', 'Switch language',
-    'Start 1 batch.', 'Start 2 batches.', 'A month of consecutive UTC visits.',
-    'A previous action is awaiting confirmation. Repeat it to safely retry.',
-    'Local progress needs review',
-    'Local recovery copy failed',
-    'That action could not be completed. Please try again.', 'Could not reach the game server. Try again.',
-    'Invite a friend', 'Invite your friends and earn 50 dumplings each when they complete their first batch.',
-    'Each player can be invited once. Rewards are added after the first server-confirmed batch.', 'Referral statistics',
-    'Your first batch is complete. You and your inviter received 50 dumplings each.',
-    'You joined through an invite. Complete your first batch to receive 50 dumplings.',
-    'Your first-batch invite reward has been completed.',
-    'Invites are paused while the referral feature is being prepared.',
-    'Copy link', 'Share link', 'Total invited', 'Waiting for first batch', 'Successfully completed', 'Earned as inviter',
-    'GROW YOUR KITCHEN', 'Your invite link', 'Recent invite statuses',
-    'Open the game in Telegram to get your invite link.', 'Referral rewards require an activated server profile.',
-    'Loading referral details…', 'Referral service is temporarily unavailable. Try again later.',
-    'The Telegram Mini App link is not configured yet.', 'No invites yet. Share your link with a friend.',
-    'Your invite link is ready.', 'Referral details will appear here.', 'Completed',
-    'Invite link copied.', 'Invite link shared.',
-    'Could not copy the invite link. Select and copy it manually.',
-    'Could not open the share dialog.'
-  ];
-  {
+  for (const blocked of [true, false]) {
     const context = {
-      localStorage: { removeItem() {} },
+      localStorage: { removeItem() { if (blocked) throw new Error('blocked'); } },
       document: { documentElement: {}, querySelectorAll: () => [] },
       NodeFilter: { SHOW_TEXT: 4 }, window: {}
     };
@@ -899,7 +863,9 @@ test('referrals use the existing server economy, verified Telegram start_param, 
   const test = fs.readFileSync(path.join(root, 'tests/server-economy-referral.sql'), 'utf8');
   assert.match(edge, /params\.get\("start_param"\)/);
   assert.match(edge, /economy_initialize_referred_profile/);
-  assert.match(edge, /economy_collect_batch_with_referral/);
+  assert.match(edge, /economy_collect_batch_with_ticket_chance/);
+  const tickets = fs.readFileSync(path.join(root, 'supabase/migrations/20261210000000_batch_ticket_chance.sql'), 'utf8');
+  assert.match(tickets, /public\.economy_collect_batch_with_referral/);
   assert.match(edge, /economy_referral_info/);
   assert.match(edge, /Deno\.env\.get\("REFERRAL_LINKS_ENABLED"\) === "true"/);
   assert.match(edge, /MAX_REQUEST_BODY_BYTES/);

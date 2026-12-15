@@ -6,17 +6,20 @@
   const LEVEL_THRESHOLDS = [0, 500, 1000, 1500, 2000, 3000, 4000, 5500, 7500, 10000];
   const DAILY_TASK_REWARDS = { cook: 10, upgrade: 15 };
   const DAILY_TASK_VARIANTS = {
-    classic: { cookGoal: 1, collectMode: 'collect', collectGoal: 1, dumplingMode: 'amount', dumplingGoal: 30 },
-    'batch-focus': { cookGoal: 2, collectMode: 'collect', collectGoal: 2, dumplingMode: 'amount', dumplingGoal: 30 },
+    classic: { cookGoal: 1, collectMode: 'collect', collectGoal: 1, dumplingMode: 'amount', dumplingGoal: 10 },
+    'batch-focus': { cookGoal: 2, collectMode: 'collect', collectGoal: 1, dumplingMode: 'amount', dumplingGoal: 10 },
     'kitchen-rhythm': { cookGoal: 1, collectMode: 'start-and-collect', collectGoal: 1, dumplingMode: 'batch-count', dumplingGoal: 2 }
   };
   const DAILY_TASK_VARIANT_IDS = Object.keys(DAILY_TASK_VARIANTS);
   const UPGRADE_DEFINITIONS = [
-    { id: 'good-stove', name: 'A Better Stove', description: 'Cook each batch 5% faster per level.', baseCost: 15, maxLevel: 10, levelCosts: STOVE_LEVEL_COSTS, effect: level => `${level * 5}% faster` },
+    { id: 'good-stove', name: 'A Better Stove', description: 'Reduce base cook time by 4% per level.', baseCost: 15, maxLevel: 10, levelCosts: STOVE_LEVEL_COSTS, effect: level => `${level * 4}% less time` },
     { id: 'large-pot', name: 'A Bigger Pot', description: 'Add one dumpling to every batch per level.', baseCost: 75, maxLevel: 10, levelCosts: POT_LEVEL_COSTS, effect: level => `+${level} dumplings / batch` },
     { id: 'grandma-recipe', name: "Grandma's Recipe", description: 'Increase the base batch reward by 5% per level.', baseCost: 100, maxLevel: 10, levelCosts: RECIPE_LEVEL_COSTS, effect: level => `+${level * 5}% batch reward` }
   ];
   const DECORATION_DEFINITIONS = [
+    { id: 'blue-tile', name: 'Blue kitchen tiles', description: 'Save 36 minutes on every new batch.', cost: 50, effect: '−5% cook time', reduction: 5 },
+    { id: 'herb-pot', name: 'Fresh herb pots', description: 'A fresh garnish for every batch.', cost: 100, effect: '+2 dumplings / batch', bonus: 2 },
+    { id: 'wooden-spoon', name: 'Carved wooden spoon', description: 'Save 36 minutes and collect 5 extra dumplings per batch.', cost: 200, effect: '−5% cook time · +5 dumplings', reduction: 5, bonus: 5 },
     { id: 'second-pot', name: 'Second Pot', description: 'Equip a second burner and pot to cook another batch at the same time.', cost: 1500, effect: '2 independent cooking slots', icon: '♨♨' }
   ];
 
@@ -73,10 +76,15 @@
     const total = Object.values(levels || {}).reduce((sum, level) => sum + (Number.isSafeInteger(level) && level > 0 ? level : 0), 0);
     return 1 + Math.floor(total / 2);
   }
-  function cookDuration(levels, legacySecondsOff = 0) {
+  function decorationTotal(equipped, field) {
+    if (!Array.isArray(equipped)) return 0;
+    return DECORATION_DEFINITIONS.reduce((total, item) => total + (equipped.includes(item.id) ? item[field] || 0 : 0), 0);
+  }
+  function decorationBonus(equipped) { return decorationTotal(equipped, 'bonus'); }
+  function cookDuration(levels, equipped = []) {
     const stoveLevel = Math.max(0, Math.min(10, Number.isSafeInteger(levels?.['good-stove']) ? levels['good-stove'] : 0));
-    const reduction = Math.min(0.5, stoveLevel * 0.05);
-    return Math.round(BASE_COOK_MS * (1 - reduction));
+    const reduction = Math.min(50, stoveLevel * 4 + decorationTotal(equipped, 'reduction'));
+    return BASE_COOK_MS * (100 - reduction) / 100;
   }
   function upgradePurchaseQuote(state, definition) {
     const level = Math.max(0, Math.min(definition.maxLevel, Number.isSafeInteger(state?.upgradeLevels?.[definition.id]) ? state.upgradeLevels[definition.id] : 0));
@@ -118,6 +126,7 @@
   function dailyTaskProgress(id, variant, tasks) {
     const selected = dailyTaskVariant(variant);
     const safeProgress = key => Number.isSafeInteger(tasks?.[key]?.progress) && tasks[key].progress >= 0 ? tasks[key].progress : 0;
+    if (id === 'upgrade' && safeProgress('collect-two') >= 2) return Math.max(1, safeProgress('upgrade'));
     if (id === 'collect' && selected.collectMode === 'start-and-collect') return Math.min(safeProgress('cook'), safeProgress('collect'));
     if (id === 'collect-dumplings' && selected.dumplingMode === 'batch-count') return safeProgress('collect-two');
     return safeProgress(id);
@@ -155,7 +164,7 @@
     start.setUTCDate(start.getUTCDate() - Math.min(streakLength - 1, 36_500));
     return start.toISOString().slice(0, 10);
   }
-  const rules = { BASE_COOK_MS, STOVE_LEVEL_COSTS, LEVEL_THRESHOLDS, DAILY_TASK_REWARDS, DAILY_TASK_VARIANTS, UPGRADE_DEFINITIONS, DECORATION_DEFINITIONS, upgradeCost, playerLevel, levelReward, streakRewardAmount, streakVisitKey, streakClaimKey, canClaimStreakReward, prepareStreakRewardClaim, recordStreakRewardClaim, recordStreakVisit, normalizeStreakRewardClaims, kitchenLevel, cookDuration, upgradePurchaseQuote, batchDumplingReward, batchDumplingRange, taskClaimAllowed, completedDailyTaskCount, prepareAchievementClaim, dailyTaskVariantForDate, dailyTaskVariant, dailyTaskProgress, validUtcDay, utcMidnightCountdown, advanceStreak, streakRewardKey, inferStreakStartDate };
+  const rules = { BASE_COOK_MS, decorationBonus, STOVE_LEVEL_COSTS, LEVEL_THRESHOLDS, DAILY_TASK_REWARDS, DAILY_TASK_VARIANTS, UPGRADE_DEFINITIONS, DECORATION_DEFINITIONS, upgradeCost, playerLevel, levelReward, streakRewardAmount, streakVisitKey, streakClaimKey, canClaimStreakReward, prepareStreakRewardClaim, recordStreakRewardClaim, recordStreakVisit, normalizeStreakRewardClaims, kitchenLevel, cookDuration, upgradePurchaseQuote, batchDumplingReward, batchDumplingRange, taskClaimAllowed, completedDailyTaskCount, prepareAchievementClaim, dailyTaskVariantForDate, dailyTaskVariant, dailyTaskProgress, validUtcDay, utcMidnightCountdown, advanceStreak, streakRewardKey, inferStreakStartDate };
   if (typeof module !== 'undefined' && module.exports) module.exports = rules;
   else root.PelmeniRules = rules;
 })(globalThis);
