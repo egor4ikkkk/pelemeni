@@ -3,7 +3,8 @@
   const STOVE_LEVEL_COSTS = [15, 25, 40, 60, 90, 130, 180, 250, 350, 500];
   const POT_LEVEL_COSTS = [75,125,200,300,375,475,600,750,925,1150];
   const RECIPE_LEVEL_COSTS = [100,150,250,400,500,625,775,950,1150,1400];
-  const LEVEL_THRESHOLDS = [0, 500, 1000, 1500, 2000, 3000, 4000, 5500, 7500, 10000];
+  const LEVEL_THRESHOLDS = [0, 500, 1000, 1500, 2000, 3000, 4000, 5500, 7500, 10000,
+    13000, 16500, 20500, 25000, 30000, 36000, 43000, 51000, 60000, 70000];
   const DAILY_TASK_REWARDS = { cook: 10, upgrade: 15 };
   const DAILY_TASK_VARIANTS = {
     classic: { cookGoal: 1, collectMode: 'collect', collectGoal: 1, dumplingMode: 'amount', dumplingGoal: 10 },
@@ -141,6 +142,14 @@
     if (id === 'collect-dumplings' && selected.dumplingMode === 'batch-count') return safeProgress('collect-two');
     return safeProgress(id);
   }
+  function arcadePace(remainingMs) {
+    return 1 + Math.max(0, Math.min(1, 1 - remainingMs / 30000)) * 0.2;
+  }
+  function validClubGoal(row) {
+    return typeof row?.goal_id === 'string' && /^(daily-arcade|weekly-arcade|weekly-kitchen|invite-(1|3|5|10))$/.test(row.goal_id)
+      && validUtcDay(row.period) && Number.isSafeInteger(row.progress) && row.progress >= 0
+      && Number.isSafeInteger(row.target) && row.target > 0 && Number.isSafeInteger(row.reward) && row.reward > 0;
+  }
   function validUtcDay(day) {
     if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
     const date = new Date(`${day}T00:00:00.000Z`);
@@ -174,7 +183,7 @@
     start.setUTCDate(start.getUTCDate() - Math.min(streakLength - 1, 36_500));
     return start.toISOString().slice(0, 10);
   }
-  const rules = { batchTicketReward, ticketProgress, BATCH_TICKET_CHANCE, BASE_COOK_MS, decorationBonus, STOVE_LEVEL_COSTS, LEVEL_THRESHOLDS, DAILY_TASK_REWARDS, DAILY_TASK_VARIANTS, UPGRADE_DEFINITIONS, DECORATION_DEFINITIONS, upgradeCost, playerLevel, levelReward, streakRewardAmount, streakVisitKey, streakClaimKey, canClaimStreakReward, prepareStreakRewardClaim, recordStreakRewardClaim, recordStreakVisit, normalizeStreakRewardClaims, kitchenLevel, cookDuration, upgradePurchaseQuote, batchDumplingReward, batchDumplingRange, taskClaimAllowed, completedDailyTaskCount, prepareAchievementClaim, dailyTaskVariantForDate, dailyTaskVariant, dailyTaskProgress, validUtcDay, utcMidnightCountdown, advanceStreak, streakRewardKey, inferStreakStartDate };
+  const rules = { arcadePace, validClubGoal, batchTicketReward, ticketProgress, BATCH_TICKET_CHANCE, BASE_COOK_MS, decorationBonus, STOVE_LEVEL_COSTS, LEVEL_THRESHOLDS, DAILY_TASK_REWARDS, DAILY_TASK_VARIANTS, UPGRADE_DEFINITIONS, DECORATION_DEFINITIONS, upgradeCost, playerLevel, levelReward, streakRewardAmount, streakVisitKey, streakClaimKey, canClaimStreakReward, prepareStreakRewardClaim, recordStreakRewardClaim, recordStreakVisit, normalizeStreakRewardClaims, kitchenLevel, cookDuration, upgradePurchaseQuote, batchDumplingReward, batchDumplingRange, taskClaimAllowed, completedDailyTaskCount, prepareAchievementClaim, dailyTaskVariantForDate, dailyTaskVariant, dailyTaskProgress, validUtcDay, utcMidnightCountdown, advanceStreak, streakRewardKey, inferStreakStartDate };
   if (typeof module !== 'undefined' && module.exports) module.exports = rules;
   else root.PelmeniRules = rules;
 })(globalThis);

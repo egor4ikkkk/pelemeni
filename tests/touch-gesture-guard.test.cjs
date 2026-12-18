@@ -48,6 +48,13 @@ function tap(harness, target, point, id = 1, duration = 80) {
   return harness.fire('touchend', { target, touches: [], changedTouches: [start] });
 }
 
+test('nearby buttons on consecutive screens keep their native clicks', () => {
+  const harness = createHarness({ pointerEvents: true });
+  const button = () => ({ isConnected: true, closest(selector) { return selector === 'button' ? this : null; } });
+  tap(harness, button(), { x: 160, y: 384 });
+  assert.equal(tap(harness, button(), { x: 160, y: 360 }).defaultPrevented, false);
+});
+
 test('single taps remain native and are not canceled or replayed', () => {
   const harness = createHarness();
   let replayed = 0;

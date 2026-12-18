@@ -133,6 +133,25 @@ export default {
       const telegramId = telegramAuth.user.id;
       const db = ctx.supabaseAdmin;
 
+      if (requestBody.action === "cooking_alerts") {
+        const available = Deno.env.get("COOKING_ALERTS_ENABLED") === "true";
+        if (!available && requestBody.enabled !== false) return response({ available: false });
+        const table = db.from("cooking_alerts");
+        const { data, error } = typeof requestBody.enabled === "boolean"
+          ? await table.upsert({ telegram_id: telegramId, enabled: requestBody.enabled }).select("enabled").single()
+          : await table.select("enabled").eq("telegram_id", telegramId).maybeSingle();
+        if (error) return response({ error: "Settings unavailable" }, 503);
+        return response({ available, enabled: data?.enabled === true });
+      }
+      if (requestBody.action === "club_goals" || requestBody.action === "club_ranking") {
+        const ranking = requestBody.action === "club_ranking";
+        const { data, error } = await db.rpc(requestBody.action, ranking
+          ? { p_telegram_id: telegramId, p_weekly: requestBody.weekly !== false }
+          : { p_telegram_id: telegramId });
+        if (error) return response({ error: "Club unavailable" }, 503);
+        return response({ rows: data ?? [] });
+      }
+
       if (requestBody.action === "economy") {
         const command = requestBody.command;
         const requestId = requestBody.requestId;
@@ -140,6 +159,12 @@ export default {
         const rpcArgs: Record<string, unknown> = { p_telegram_id: telegramId, p_request_id: requestId };
         let rpcName: string;
         switch (command) {
+          case "claim_club":
+            if (typeof requestBody.goal !== "string" || !/^(daily-arcade|weekly-arcade|weekly-kitchen|invite-(1|3|5|10))$/.test(requestBody.goal) ||
+                typeof requestBody.period !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(requestBody.period)) {
+              return response({ error: "Invalid goal" }, 400);
+            }
+            rpcName = "economy_claim_club"; rpcArgs.p_goal = requestBody.goal; rpcArgs.p_period = requestBody.period; break;
           case "start_batch":
             if (requestBody.pot !== 1 && requestBody.pot !== 2) return response({ error: "Invalid pot" }, 400);
             rpcName = "economy_start_batch"; rpcArgs.p_pot = requestBody.pot; break;

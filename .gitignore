@@ -1,0 +1,9 @@
+.DS_Store
+supabase/.temp/
+node_modules/
+.env
+.env.*
+!.env.example
+server-economy-review.zip
+outputs/
+work/

@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#07182c" />
   <meta name="description" content="A cozy little dumpling kitchen." />
   <title>Pelmeni Clicker</title>
-  <script src="touch-gesture-guard.js?v=zoom-lock-1"></script>
+  <script src="touch-gesture-guard.js?v=zoom-lock-3"></script>
   <script src="https://telegram.org/js/telegram-web-app.js?64"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400..1000&family=Nunito:wght@400..1000&display=swap" />
-  <link rel="stylesheet" href="styles.css?v=task-groups-1" />
+  <link rel="stylesheet" href="styles.css?v=friends-1" />
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -250,6 +250,7 @@
       </section>
       </div>
       <div id="daily">
+      <details class="club-panel" id="dailyStreak" open><summary id="streakTitle">Daily streak</summary>
       <section class="streak-panel" id="streakSummary" aria-label="Daily streak">
         <div class="streak-panel-heading"><span class="task-tag">DAILY STREAK</span><span class="streak-utc-badge">UTC</span></div>
         <div class="streak-hero">
@@ -264,13 +265,21 @@
           <button class="streak-claim-button" id="claimStreakButton" type="button">Claim reward</button>
         </div>
       </section>
+      </details>
       <div class="daily-overview">
         <h2 id="dailySummary"></h2>
         <progress id="dailyMeter" aria-labelledby="dailySummary"></progress>
         <strong id="dailyReady"></strong>
+        <span>All daily rewards · +1 ticket</span>
+        <button type="button" id="claimDaily" class="streak-claim-button" hidden>Claim all available</button>
       </div>
       <div class="task-list" id="taskList"></div>
-      <p class="fine-print">Daily tasks reset at 00:00 UTC.</p>
+      <div class="task-list" id="bonusList"></div>
+      <p class="fine-print">Daily tasks reset in <b id="dailyReset"></b> · 00:00 UTC</p>
+      <details class="club-panel" id="weeklyGoals" hidden><summary>Weekly challenges <span id="weekCount"></span></summary>
+        <p>New goals every Monday at 00:00 UTC.</p><div class="task-list" id="weeklyList"></div>
+      </details>
+      <p class="fine-print" id="clubStatus" role="status"></p>
       </div>
       <div id="general" hidden>
         <div class="daily-overview">
@@ -283,20 +292,38 @@
       </div>
       <div id="friends" hidden>
       <section class="referral-card" id="referralCard" aria-labelledby="referralTitle">
-        <div class="referral-heading"><span class="referral-symbol" aria-hidden="true">↗</span><div><small>GROW YOUR KITCHEN</small><h2 id="referralTitle">Invite a friend</h2></div></div>
-        <p>Invite your friends and earn 50 dumplings each when they complete their first batch.</p>
+        <div class="referral-heading"><div><small>GROW YOUR KITCHEN</small><h2 id="referralTitle">Cook together</h2></div>
+          <svg width="96" height="62" viewBox="0 0 112 72" aria-hidden="true">
+            <defs><g id="inviteBun" stroke="#754329" stroke-width="2" stroke-linecap="round"><path d="M2 34Q1 24 12 15L23 4Q27 0 31 6L45 21Q58 42 28 44Q5 44 2 34Z" fill="#ffcf86"/><path d="M5 29Q12 10 25 13Q42 13 48 29Q41 39 26 39Q10 39 5 29Z" fill="#fff2cf" stroke="none"/><path d="M19 8L15 15M25 6V13M31 8L35 15M16 25V27M36 25V27M22 29Q26 34 30 29" fill="none"/><path d="M10 30H15M37 30H42" stroke="#ed9573" stroke-width="4"/></g></defs>
+            <ellipse cx="56" cy="59" rx="51" ry="9" fill="#092526"/><use href="#inviteBun" transform="translate(1 16) rotate(-9 25 24)"/><use href="#inviteBun" transform="translate(57 16) rotate(9 25 24)"/>
+            <path fill="#ff977b" d="M55 22L45 12C39 3 51 -1 55 7C60 -1 71 4 65 12Z"/>
+          </svg>
+        </div>
+        <p>Invite a new player. When they collect their first batch, you both get dumplings.</p>
+        <div class="invite-payout"><span>You <b>+50</b></span><span>Your friend <b>+50</b></span></div>
         <div class="referral-feedback" id="referralFeedback" role="status" aria-live="polite">Referral details are loading…</div>
         <div class="referral-content" id="referralContent" hidden>
-          <div class="referral-link-content" id="referralLinkContent" hidden><div class="referral-link-row"><label class="sr-only" for="referralLink">Your invite link</label><input id="referralLink" type="text" readonly aria-label="Your invite link"><button id="copyReferralLink" class="referral-action" type="button" disabled>Copy link</button><button id="shareReferralLink" class="referral-action" type="button" disabled>Share link</button></div></div>
+          <div class="referral-link-content" id="referralLinkContent" hidden>
+            <div class="referral-link-row">
+              <button id="shareReferralLink" class="referral-action" type="button" disabled>Invite friends ↗</button>
+              <button id="copyReferralLink" class="referral-action" type="button" disabled>Copy link</button>
+              <input id="referralLink" type="text" readonly hidden aria-label="Your invite link">
+            </div>
+          </div>
+          <div id="inviteGoal" hidden>
+            <div><strong id="inviteTarget"></strong><b id="invitePrize"></b></div>
+            <progress id="inviteMeter" aria-label="Friends who collected their first batch"></progress>
+            <button type="button" id="inviteClaim" class="referral-action" hidden>Collect bonus</button>
+          </div>
           <div class="referral-stats" aria-label="Referral statistics">
             <div><small>Total invited</small><strong id="referralTotal">0</strong></div>
-            <div><small>Waiting for first batch</small><strong id="referralPending">0</strong></div>
-            <div><small>Successfully completed</small><strong id="referralRewarded">0</strong></div>
-            <div><small>Earned as inviter</small><strong id="referralEarned">0</strong></div>
+            <div><small>Waiting</small><strong id="referralPending">0</strong></div>
+            <div><small>Completed</small><strong id="referralRewarded">0</strong></div>
+            <div><small>Base earnings</small><strong id="referralEarned">0</strong></div>
           </div>
           <ul class="referral-invites" id="referralInvites" aria-label="Recent invite statuses"></ul>
         </div>
-        <small class="referral-note">Each player can be invited once. Rewards are added after the first server-confirmed batch.</small>
+        <small class="referral-note">Only the first invite counts. Milestone bonuses are separate from base earnings.</small>
       </section>
       </div>
     </section>
@@ -306,15 +333,15 @@
       <section class="arcade-card arcade-game-card" aria-label="Pelmeni catch game">
         <div class="arcade-hud"><span id="arcadeTimer">00:30</span><span id="arcadeScore">0 dumplings</span></div>
         <div class="arcade-playfield" id="arcadePlayfield"><canvas id="arcadeCanvas" aria-label="Tap falling dumplings to collect them. Bombs remove half the collected score. Tap an ice crystal to freeze the items and timer." role="img"></canvas><div class="arcade-overlay" id="arcadeOverlay"><span class="arcade-overlay-icon" aria-hidden="true"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 23C6 13 12 7 20 7s14 6 15 16c-3 7-9 10-15 10S8 30 5 23Z"/><path d="M6 22c4 2 7 3 14 3s11-1 14-3"/></svg></span><strong id="arcadeMessage">Ready, chef?</strong><small id="arcadeSubmessage">Tap falling dumplings to collect them.</small></div><div class="arcade-freeze-overlay" id="arcadeFreezeOverlay" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2v28M4 9l24 14M4 23 28 9M16 2l-3 4m3-4 3 4M16 30l-3-4m3 4 3-4M4 9l5 .2M4 9l2 5m20 9-5-.2m5 .2-2-5M4 23l5-.2M4 23l2-5m20-9-5 .2m5-.2-2 5"/></svg><span>TIME FROZEN</span></div></div>
-        <div class="arcade-footer" id="arcadeFooter"><span id="arcadeStatus" role="status" aria-live="polite">Free test game · no tickets spent</span><button class="arcade-start-button" id="arcadeStartButton" type="button">Start game</button></div>
-        <div class="arcade-result" id="arcadeResult" hidden><span class="arcade-result-icon" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M5 23C6 13 12 7 20 7s14 6 15 16c-3 7-9 10-15 10S8 30 5 23Z"/><path d="M6 22c4 2 7 3 14 3s11-1 14-3"/></svg></span><small>ROUND COMPLETE</small><h2 id="arcadeResultTitle">Nice catching, chef!</h2><strong class="arcade-result-reward" id="arcadeFinalReward">+0</strong><p id="arcadeResultText">Dumplings added to your kitchen.</p><div class="arcade-result-actions"><button class="arcade-start-button" id="arcadeAgainButton" type="button">Play again</button><button class="arcade-result-back" id="arcadeRetrySaveButton" type="button" hidden>Retry saving</button><button class="arcade-result-back" id="arcadeResultBackButton" type="button">Back to tasks</button></div><span class="arcade-result-status" id="arcadeResultStatus" role="status" aria-live="polite"></span></div>
+        <div class="arcade-footer" id="arcadeFooter"><span id="arcadeStatus" role="status" aria-live="polite">Free to play · no tickets spent</span><button class="arcade-start-button" id="arcadeStartButton" type="button">Start game</button></div>
+        <div class="arcade-result" id="arcadeResult" hidden><span class="arcade-result-icon" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M5 23C6 13 12 7 20 7s14 6 15 16c-3 7-9 10-15 10S8 30 5 23Z"/><path d="M6 22c4 2 7 3 14 3s11-1 14-3"/></svg></span><small>ROUND COMPLETE</small><h2 id="arcadeResultTitle">Nice catching, chef!</h2><strong class="arcade-result-reward" id="arcadeFinalReward">+0</strong><p id="arcadeResultText">Dumplings added to your kitchen.</p><span id="roundStats"></span><div class="arcade-result-actions"><button class="arcade-start-button" id="arcadeAgainButton" type="button">Play again</button><button class="arcade-result-back" id="arcadeRetrySaveButton" type="button" hidden>Retry saving</button><button class="arcade-result-back" id="arcadeResultBackButton" type="button">Back to tasks</button></div><span class="arcade-result-status" id="arcadeResultStatus" role="status" aria-live="polite"></span></div>
       </section>
       <div class="arcade-instructions" aria-label="Game rules"><div class="arcade-rule"><svg class="rule-dumpling" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 23C6 13 12 7 20 7s14 6 15 16c-3 7-9 10-15 10S8 30 5 23Z"/><path d="M6 22c4 2 7 3 14 3s11-1 14-3"/></svg><span>Tap dumplings</span></div><div class="arcade-rule"><svg class="rule-bomb" viewBox="0 0 32 32" aria-hidden="true"><circle cx="15" cy="18" r="10"/><path d="M17 8q1-5 6-4m0 0 3-2m-3 2 1 3"/><ellipse cx="11" cy="14" rx="2.5" ry="1.3"/></svg><span>Bomb halves score</span></div><div class="arcade-rule"><svg class="rule-snowflake" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3v26M4.7 9.5l22.6 13M4.7 22.5l22.6-13M16 3l-2.5 3m2.5-3 2.5 3M16 29l-2.5-3m2.5 3 2.5-3M4.7 9.5l3.8.2M4.7 9.5 6 13.2m22 9.3-3.8-.2m3.8.2L26.7 19M4.7 22.5l3.8-.2m-3.8.2L6 18.8m22-9.3-3.8.2m3.8-.2-1.3 3.7"/></svg><span>Ice stops time</span></div></div>
       <div class="arcade-frost" id="arcadeFrost" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     </section>
-    <section class="screen" id="screen-leaders" data-screen="leaders"><div class="page-heading"><span class="overline">THE COZIEST KITCHENS</span><h1>Kitchen <em>leaders</em></h1></div><article class="leader-card"><div class="leader-medal">✦</div><div><small>YOUR TOTAL SCORE</small><strong id="leaderScore">0 points</strong></div><span class="local-tag">YOU</span></article><div class="empty-state"><div class="empty-pot"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M19 38h62l-5 44H24zM14 41h72M29 31q-8-9 1-17m20 17q-8-9 1-17m19 17q-8-9 1-17"/><ellipse cx="50" cy="39" rx="31" ry="9"/></svg></div><h2>Global rankings aren’t live yet</h2><p>Your score grows with every batch. Spending dumplings on upgrades won’t lower it.</p><button class="section-link" type="button" id="viewProgress">View my progress →</button></div></section>
-    <section class="screen" id="screen-profile" data-screen="profile"><div class="page-heading"><span class="overline">YOUR KITCHEN JOURNEY</span><h1>Player <em>profile</em></h1></div><article class="profile-card"><div class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><path d="M22 55c2-22 13-35 28-35s26 13 28 35c-6 13-16 19-28 19S28 68 22 55Z"/><path d="M24 53q26 10 52 0"/><ellipse cx="41" cy="52" rx="2" ry="3"/><ellipse cx="59" cy="52" rx="2" ry="3"/><path d="M45 61q5 5 10 0"/></svg></div><h2 id="playerName">Little Chef</h2><span class="profile-caption" id="accountStatus">LOCAL DEMO · THIS DEVICE</span><div class="profile-stats"><div><small>TOTAL SCORE</small><b id="profileScore">0</b></div><div><small>PLAYER LEVEL</small><b id="profileKitchenLevel">1</b></div><div><small>UPGRADE ITEMS</small><b id="profileUpgradeCount">0</b></div></div><div class="level-summary"><span id="profileGoal"></span><progress id="profileProgress" aria-labelledby="profileGoal"></progress></div><small class="joined-date">Playing since <span id="joinedDate">Today</span></small></article><article id="kitchenJourney"></article><section class="profile-detail-grid" aria-label="Player statistics"><article class="profile-detail-card"><small>COLLECTED BATCHES</small><strong id="profileCollectedBatches">0</strong><span>Finished batches collected</span></article><article class="profile-detail-card"><small>VISIT STREAK</small><strong><span id="profileCurrentStreak">0</span> <small>current</small></strong><span><b id="profileBestStreak">0</b> best days</span></article><article class="profile-detail-card"><small>INVITED FRIENDS</small><strong id="profileInvitedFriends">—</strong><span id="profileInvitedFriendsNote">Open Tasks to load invite stats</span></article><article class="profile-detail-card"><small>ACHIEVEMENTS</small><strong><span id="profileAchievementsCount">0</span><small> / 25</small></strong><span><b id="profileAchievementClaimsCount">0</b> rewards claimed</span></article></section><section class="achievement-section"><div class="page-heading"><span class="overline">MILESTONES</span><h2>Achievements</h2><p>Unlock milestones and claim each dumpling reward once.</p></div><div id="achievementList" class="achievement-list"></div></section></section>
+    <section class="screen" id="screen-leaders" data-screen="leaders"><div class="page-heading"><span class="overline">THE COZIEST KITCHENS</span><h1>Kitchen <em>leaders</em></h1></div><article class="leader-card"><div class="leader-medal">✦</div><div><small>YOUR TOTAL SCORE</small><strong id="leaderScore">0 points</strong></div><span class="local-tag">YOU</span></article><div class="club-panel" id="ranking"><h2>Collected batches</h2><div class="rank-options"><button type="button" aria-pressed="true" id="weekRank">Weekly</button><button type="button" aria-pressed="false" id="allRank">All time</button></div><p id="rankStatus" role="status"></p><ol id="rankRows"></ol><button class="section-link" type="button" id="viewProgress">View my progress →</button></div></section>
+    <section class="screen" id="screen-profile" data-screen="profile"><div class="page-heading"><span class="overline">YOUR KITCHEN JOURNEY</span><h1>Player <em>profile</em></h1></div><article class="profile-card"><div class="avatar"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><path d="M22 55c2-22 13-35 28-35s26 13 28 35c-6 13-16 19-28 19S28 68 22 55Z"/><path d="M24 53q26 10 52 0"/><ellipse cx="41" cy="52" rx="2" ry="3"/><ellipse cx="59" cy="52" rx="2" ry="3"/><path d="M45 61q5 5 10 0"/></svg></div><h2 id="playerName">Little Chef</h2><span class="profile-caption" id="accountStatus">LOCAL DEMO · THIS DEVICE</span><div class="profile-stats"><div><small>TOTAL SCORE</small><b id="profileScore">0</b></div><div><small>PLAYER LEVEL</small><b id="profileKitchenLevel">1</b></div><div><small>UPGRADE ITEMS</small><b id="profileUpgradeCount">0</b></div></div><div class="level-summary"><span id="profileGoal"></span><progress id="profileProgress" aria-labelledby="profileGoal"></progress></div><small class="joined-date">Playing since <span id="joinedDate">Today</span></small></article><details class="club-panel"><summary>Statistics <span id="chefRank"></span></summary><p>Arcade best on this device: <b id="personalBest">0</b></p><article id="kitchenJourney"></article><section class="profile-detail-grid" aria-label="Player statistics"><article class="profile-detail-card"><small>COLLECTED BATCHES</small><strong id="profileCollectedBatches">0</strong><span>Finished batches collected</span></article><article class="profile-detail-card"><small>VISIT STREAK</small><strong><span id="profileCurrentStreak">0</span> <small>current</small></strong><span><b id="profileBestStreak">0</b> best days</span></article><article class="profile-detail-card"><small>INVITED FRIENDS</small><strong id="profileInvitedFriends">—</strong><span id="profileInvitedFriendsNote">Open Tasks to load invite stats</span></article><article class="profile-detail-card"><small>ACHIEVEMENTS</small><strong><span id="profileAchievementsCount">0</span><small> / 25</small></strong><span><b id="profileAchievementClaimsCount">0</b> rewards claimed</span></article></section></details><details class="club-panel"><summary>Achievements <span id="awardCount"></span></summary><section class="achievement-section"><div class="page-heading"><span class="overline">MILESTONES</span><h2>Achievements</h2><p>Unlock milestones and claim each dumpling reward once.</p></div><div id="achievementList" class="achievement-list"></div></section></details><details class="club-panel" id="settings"><summary>Settings</summary><label id="alertOption" hidden>Cooking reminders<input type="checkbox" id="alerts"></label><label>Arcade sounds<input type="checkbox" id="sounds"></label><label>Telegram haptics<input type="checkbox" id="haptics"></label></details></section>
 
     <nav class="bottom-nav" aria-label="Main navigation"><button class="nav-item selected" aria-current="page" data-tab="kitchen" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Kitchen</span></button><button class="nav-item" data-tab="upgrades" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 13h6l-1 9 9-12h-6z"/></svg><span>Upgrades</span></button><button class="nav-item" data-tab="tasks" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 2h6v4H9zM9 11h6m-6 4h6"/></svg><span>Tasks</span><i class="nav-dot" id="taskDot"></i></button><button class="nav-item" data-tab="leaders" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l2 4-2 5h-8L6 8zM8 13l-1 8h10l-1-8M6 7H3v2q0 4 4 4m11-6h3v2q0 4-4 4"/></svg><span>Leaders</span></button><button class="nav-item" data-tab="profile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></button></nav>
-  </main><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="game-rules.js?v=task-groups-1"></script><script src="i18n.js?v=english-only-2"></script><script src="app.js?v=task-groups-1"></script>
+  </main><div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div><script src="game-rules.js?v=friends-1"></script><script src="i18n.js?v=english-only-2"></script><script src="app.js?v=friends-1"></script>
 </body></html>

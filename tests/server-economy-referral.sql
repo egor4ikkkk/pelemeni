@@ -184,6 +184,17 @@ BEGIN
       (SELECT game_state ->> 'balance' FROM public.player_state WHERE telegram_id = c_invited);
   END IF;
 
+  IF NOT EXISTS (SELECT FROM public.club_ranking(c_invited,true) WHERE mine AND batches = 1)
+    OR NOT EXISTS (SELECT FROM public.club_ranking(c_invited,false) WHERE mine AND batches = 1) THEN
+    RAISE EXCEPTION 'Missing or duplicated batch in ranking';
+  END IF;
+  IF public.economy_claim_club(c_inviter,gen_random_uuid(),'invite-1','1970-01-01')->>'ok' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'First invitation bonus missing';
+  END IF;
+  IF NOT EXISTS (SELECT FROM public.club_goals(c_inviter) WHERE goal_id = 'invite-3' AND progress = 1)
+    OR EXISTS (SELECT FROM public.club_goals(c_inviter) WHERE goal_id LIKE 'invite-%' AND goal_id <> 'invite-3') THEN
+    RAISE EXCEPTION 'Invitation chain did not advance';
+  END IF;
   RAISE NOTICE 'PASS: first-time referral, server Collect, 50/50 atomic rewards, inviter-only aggregation, receipt replay, profile rebind rejection, and stale-save guard';
 END
 $test$;

@@ -1,7 +1,6 @@
 (() => {
   const CLOUD_URL = 'https://qcagyjlsqlihdcdbxgxc.supabase.co/functions/v1/quick-function';
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_ejIIlpOGM6SViZ_ZcYYi-g_tDChykDP';
-  const TEST_COOK_DURATION_MS = null;
   const LEGACY_STORAGE_KEY = 'pelmeni-clicker-mini-v2';
   const legacyUpgradeIds = ['herb-pot', 'blue-tile', 'wooden-spoon', 'second-pot'];
   const telegramWebApp = window.Telegram?.WebApp;
@@ -115,7 +114,15 @@
     taskBonusDay = localStorage.getItem(TICKET_STORAGE_KEY + ':tasks');
   } catch {}
   try { ticketBalance = safeInt(Number(localStorage.getItem(TICKET_STORAGE_KEY))); } catch { /* Optional local ticket cache. */ }
-  let arcade = { running: false, frame: 0, startedAt: 0, lastSpawn: 0, score: 0, frozenUntil: 0, freezeStartedAt: 0, pausedMs: 0, objects: [], effects: [], lastTime: 0, sessionId: null };
+  function freshRound() {
+    return { running: false, frame: 0, startedAt: 0, lastSpawn: 0, score: 0, frozenUntil: 0, freezeStartedAt: 0, pausedMs: 0, objects: [], effects: [], lastTime: 0, sessionId: null,
+      caught: 0, bombs: 0, freezes: 0, combo: 0, bestCombo: 0, suspended: null };
+  }
+  let arcade = freshRound();
+  let arcadeStarting = false;
+  let bestScore = 0;
+  let audioContext;
+  try { bestScore = safeInt(Number(localStorage.getItem(`${STORAGE_KEY}:best`))); } catch {}
   let arcadeCanvasWidth = 0;
   let economyCommandInFlight = false;
   let stateRevision = -1;
@@ -124,6 +131,9 @@
   let referralInfo = null;
   let referralLoading = false;
   let referralError = false;
+  let clubGoals = [];
+  let clubRequest = 0;
+  let rankRequest = 0;
   try {
     const savedRequest = JSON.parse(localStorage.getItem(PENDING_ECONOMY_KEY) || 'null');
     if (savedRequest && typeof savedRequest.signature === 'string' &&
@@ -188,7 +198,7 @@
     return {
       balance: safeInt(saved.balance) + (saved.taskClaimedOn === nowDay() && saved.taskBalanceRewardVersion !== 1 ? 5 : 0) + (saved.pointsRetired === true ? 0 : (saved.points === undefined ? safeInt(saved.score) : safeInt(saved.points))),
       lifetimeDumplings: Number.isSafeInteger(saved.lifetimeDumplings) && saved.lifetimeDumplings >= 0 ? saved.lifetimeDumplings : safeInt(saved.balance),
-      levelClaims: Array.isArray(saved.levelClaims) ? [...new Set(saved.levelClaims.filter(level => Number.isSafeInteger(level) && level >= 2 && level <= 10))] : [],
+      levelClaims: Array.isArray(saved.levelClaims) ? [...new Set(saved.levelClaims.filter(level => Number.isSafeInteger(level) && level >= 2 && level <= rules.LEVEL_THRESHOLDS.length))] : [],
       score: Math.max(safeInt(saved.score), safeInt(saved.lifetimeDumplings), safeInt(saved.balance)), points: 0, pointsRetired: true,
       batches: safeInt(saved.batches), startedAt: activeBatches[0]?.startedAt ?? (Number.isFinite(saved.startedAt) ? saved.startedAt : null),
       endsAt: activeBatches[0]?.endsAt ?? (Number.isFinite(saved.endsAt) ? saved.endsAt : null),
@@ -339,6 +349,7 @@
       applyServerState(result);
       pendingEconomyRequest = null;
       try { localStorage.removeItem(PENDING_ECONOMY_KEY); } catch { /* Ignore storage cleanup failures. */ }
+      if (command === 'claim_club' || command === 'collect_batch') loadClubGoals();
       if (result.ok !== true) {
         toast('That action could not be completed. Please try again.');
         return result;
@@ -475,6 +486,7 @@
     revealInitializedApp();
     if (serverEconomyEnabled) {
       loadReferralInfo();
+      loadClubGoals();
       restoreArcadeReward();
       if (pendingEconomyRequest) {
         const [command, args] = JSON.parse(pendingEconomyRequest.signature);
@@ -527,7 +539,7 @@
     else if (referralInfo) feedback.textContent = referralInfo.total_invited === 0 ? 'No invites yet. Share your link with a friend.' : 'Your invite link is ready.';
     else feedback.textContent = 'Referral details will appear here.';
 
-    if (referralInfo && link) {
+    if (referralInfo) {
       $('referralTotal').textContent = Number(referralInfo.total_invited || 0).toLocaleString();
       $('referralPending').textContent = Number(referralInfo.pending_invited || 0).toLocaleString();
       $('referralRewarded').textContent = Number(referralInfo.rewarded_invited || 0).toLocaleString();
@@ -537,8 +549,12 @@
       for (const invite of Array.isArray(referralInfo.invites) ? referralInfo.invites : []) {
         const item = document.createElement('li');
         const status = document.createElement('span');
-        status.textContent = invite.status === 'rewarded' ? 'Completed' : 'Waiting for first batch';
-        item.append(status);
+        const date = document.createElement('time');
+        const joined = new Date(invite.created_at);
+        date.textContent = Number.isFinite(joined.getTime()) ? joined.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Invite';
+        status.textContent = invite.status === 'rewarded' ? 'Completed · +50' : 'First batch pending';
+        item.classList.toggle('completed', invite.status === 'rewarded');
+        item.append(date, status);
         list.append(item);
       }
     }
@@ -561,26 +577,24 @@
     const link = referralInfo?.invite_url;
     if (!link) return;
     try {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(link);
-      else {
-        const field = $('referralLink'); field.focus(); field.select();
-        if (!document.execCommand('copy')) throw new Error('Copy unavailable');
-      }
+      await navigator.clipboard.writeText(link);
       toast('Invite link copied.');
     } catch (error) {
-      toast('Could not copy the invite link. Select and copy it manually.');
+      const field = $('referralLink');
+      field.hidden = false;
+      field.focus(); field.select();
+      toast('Select and copy your invite link.');
     }
   }
   async function shareReferralLink() {
     const link = referralInfo?.invite_url;
     if (!link) return;
-    const text = 'Join me in Pelmeni Clicker!';
+    const text = 'Cook with me in Pelmeni Clicker! Collect your first batch and we’ll both get 50 bonus dumplings.';
     const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
     try {
       if (typeof telegramWebApp?.openTelegramLink === 'function') telegramWebApp.openTelegramLink(shareUrl);
       else if (navigator.share) await navigator.share({ title: 'Pelmeni Clicker', text, url: link });
-      else if (!window.open(shareUrl, '_blank', 'noopener,noreferrer')) throw new Error('Share window blocked');
-      toast('Invite link shared.');
+      else window.open(shareUrl, '_blank', 'noopener,noreferrer');
     } catch (error) {
       if (error.name !== 'AbortError') toast('Could not open the share dialog.');
     }
@@ -592,7 +606,7 @@
     el.textContent = window.PelmeniI18n.translate(message); el.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
   }
-  function cookDurationMs() { return TEST_COOK_DURATION_MS ?? rules.cookDuration(state.upgradeLevels, state.equipped); }
+  function cookDurationMs() { return rules.cookDuration(state.upgradeLevels, state.equipped); }
   function capacity() { return state.equipped.includes('second-pot') ? 2 : 1; }
   function formatCookDurationLabel(ms) {
     const totalMinutes = Math.floor(ms / 60_000);
@@ -715,6 +729,7 @@
   function updateStreakCountdown() {
     const countdown = $('streakCountdown');
     if (countdown) countdown.textContent = rules.utcMidnightCountdown(Date.now());
+    $('dailyReset').textContent = countdown.textContent;
   }
   function claimStreakReward() {
     if (serverEconomyEnabled) {
@@ -843,6 +858,12 @@
     $('streakNextReward').hidden = !rewardClaimedToday || clockBehind;
     $('streakCountdownWrap').hidden = !rewardClaimedToday || clockBehind;
     $('claimStreakButton').disabled = !canClaimToday;
+    const streakKey = `${state.dailyDate}:${rewardClaimedToday}`;
+    if ($('dailyStreak').dataset.key !== streakKey) {
+      $('dailyStreak').open = !rewardClaimedToday;
+      $('dailyStreak').dataset.key = streakKey;
+    }
+    $('streakTitle').textContent = `Day ${state.streakCurrent} · ${rewardClaimedToday ? 'Reward collected' : 'Daily streak'}`;
     $('claimStreakButton').textContent = canClaimToday ? 'Claim reward' : clockBehind ? 'Check device date' : rewardClaimedToday ? 'Reward received' : 'Visit today';
     $('claimStreakButton').classList.toggle('streak-reward-claimed', rewardClaimedToday && !clockBehind);
     updateStreakCountdown();
@@ -850,6 +871,7 @@
     const finished = tasks.filter(task => task.claimed || task.progress >= task.goal).length;
     $('dailySummary').textContent = `Today · ${finished} of ${tasks.length} complete`;
     const available = tasks.filter(task => rules.taskClaimAllowed(task) && !task.auto);
+    $('claimDaily').hidden = available.length < 2;
     $('dailyReady').textContent = available.length
       ? `${available.reduce((total, task) => total + task.reward, 0)} dumplings ready to collect`
       : finished === tasks.length ? 'All daily rewards collected' : `${tasks.length - finished} remaining`;
@@ -858,7 +880,17 @@
     const priority = task => task.claimed ? 2 : task.progress >= task.goal ? 0 : 1;
     tasks.sort((first, second) => priority(first) - priority(second));
     const current = rules.playerLevel(state.score);
-    const general = generalTaskSet(current);
+    const general = generalTaskSet(current).concat(clubGoals.filter(task => task.tag === 'FRIENDS'));
+    const milestone = clubGoals.find(task => task.tag === 'FRIENDS');
+    $('inviteGoal').hidden = !milestone;
+    if (milestone) {
+      $('inviteTarget').textContent = `Friends · ${milestone.progress} / ${milestone.goal}`;
+      $('invitePrize').textContent = `+${milestone.reward} dumplings`;
+      $('inviteMeter').max = milestone.goal;
+      $('inviteMeter').value = milestone.progress;
+      $('inviteClaim').hidden = !rules.taskClaimAllowed(milestone);
+      $('inviteClaim').dataset.claimTask = milestone.id;
+    }
     const pending = rules.LEVEL_THRESHOLDS.findIndex((goal, index) => index > 0 && index < current && !state.levelClaims.includes(index + 1)) + 1;
     $('generalSummary').textContent = current === rules.LEVEL_THRESHOLDS.length ? 'Maximum level reached' : `Level ${current}`;
     $('generalMeter').max = rules.LEVEL_THRESHOLDS.length;
@@ -871,13 +903,71 @@
     } else delete claim.dataset.claimTask;
     renderTaskList('taskList', tasks);
     renderTaskList('generalTaskList', general);
-    const dailyReady = canClaimToday || available.length > 0;
+    const weekly = clubGoals.filter(task => task.tag === 'WEEKLY');
+    $('weeklyGoals').hidden = !weekly.length;
+    $('weekCount').textContent = `${weekly.length} left`;
+    renderTaskList('weeklyList', weekly);
+    renderTaskList('bonusList', clubGoals.filter(task => task.tag === 'DAILY BONUS'));
+    const dailyReady = canClaimToday || available.length > 0 || clubGoals.some(task => task.tag !== 'FRIENDS' && rules.taskClaimAllowed(task));
+    const generalReady = Boolean(pending) || general.some(task => rules.taskClaimAllowed(task));
     document.querySelector('[aria-controls="daily"]').classList.toggle('has-reward', dailyReady);
-    document.querySelector('[aria-controls="general"]').classList.toggle('has-reward', Boolean(pending));
-    $('taskDot').hidden = !dailyReady && !pending;
+    document.querySelector('[aria-controls="general"]').classList.toggle('has-reward', generalReady);
+    $('taskDot').hidden = !dailyReady && !generalReady;
     setTicketBalance(ticketBalance);
   }
 
+  async function loadClubGoals() {
+    if (!serverEconomyEnabled) return;
+    const request = ++clubRequest;
+    try {
+      const { rows } = await postToCloud({ action: 'club_goals', initData: telegramInitData });
+      if (request !== clubRequest) return;
+      const titles = {
+        'daily-arcade': ['DAILY BONUS', 'Finish a free round', 'Optional · Not required for your daily ticket.'],
+        'weekly-arcade': ['WEEKLY', 'Play 15 rounds', 'Complete free Arcade rounds this week.'],
+        'weekly-kitchen': ['WEEKLY', 'Collect 10 batches', 'Both pots count towards your goal.']
+      };
+      clubGoals = rows.map(row => {
+        if (!rules.validClubGoal(row)) throw new Error('Invalid goal');
+        const { goal_id: id, period, target: goal, reward, progress } = row;
+        const [tag, title, description] = /^invite-(1|3|5|10)$/.test(id)
+          ? ['FRIENDS', `Invite ${goal} friend${goal === 1 ? '' : 's'}`, 'Friends count after their first batch.'] : titles[id];
+        return { tag, title, description, id, period, goal, reward, progress: Math.min(progress, goal) };
+      });
+      $('clubStatus').textContent = '';
+      renderDailyTasks();
+    } catch {
+      if (request !== clubRequest) return;
+      clubGoals = [];
+      renderDailyTasks();
+      $('clubStatus').textContent = 'Bonus goals unavailable. Reopen Tasks to retry.';
+    }
+  }
+  async function showRanking(weekly) {
+    const request = ++rankRequest;
+    $('weekRank').setAttribute('aria-pressed', String(weekly));
+    $('allRank').setAttribute('aria-pressed', String(!weekly));
+    $('rankRows').replaceChildren();
+    $('rankStatus').textContent = serverEconomyEnabled ? 'Loading standings…' : 'Open the game in Telegram with a server profile to compete.';
+    if (!serverEconomyEnabled) return;
+    try {
+      const { rows } = await postToCloud({ action: 'club_ranking', weekly, initData: telegramInitData });
+      if (request !== rankRequest) return;
+      const own = rows.find(row => row.mine);
+      $('rankStatus').textContent = own ? `Your rank: #${own.standing} · ${own.batches} collected` : 'Collect a batch to join the ranking.';
+      for (const row of rows) {
+        const item = document.createElement('li');
+        item.classList.toggle('mine', row.mine);
+        item.textContent = `#${row.standing}   ${row.mine ? 'You' : 'Chef'}`;
+        const count = document.createElement('b');
+        count.textContent = String(row.batches);
+        item.append(count);
+        $('rankRows').append(item);
+      }
+    } catch {
+      if (request === rankRequest) $('rankStatus').textContent = 'Rankings unavailable. Tap a period to retry.';
+    }
+  }
   function generalTaskSet(current) {
     const goal = rules.LEVEL_THRESHOLDS[current];
     if (goal === undefined) return [];
@@ -895,7 +985,7 @@
       const shownProgress = Math.min(practice ? rules.dailyTaskProgress('collect-two', state.dailyTaskVariant, state.dailyTasks) : task.progress, shownGoal);
       const progressPercent = shownProgress / shownGoal * 100;
       const progressLabel = practice ? `${shownProgress} / 2 batches` : task.levelTask ? `${task.progress.toLocaleString('en-US')} / ${task.goal.toLocaleString('en-US')} total score` : complete ? task.claimed ? 'Reward collected' : 'Complete · reward ready' : `${task.progress.toLocaleString('en-US')} / ${task.goal.toLocaleString('en-US')}`;
-      return `<article class="task-card ${task.claimed || complete ? 'task-complete' : ''}"><div class="task-icon" aria-hidden="true">${taskIllustration(task)}</div><div class="task-copy"><span class="task-tag">${task.levelTask ? 'LEVEL MILESTONE' : 'DAILY'}</span><h2>${task.title}</h2><p>${task.description}</p><div class="task-progress" role="progressbar" aria-label="${task.title}" aria-valuemin="0" aria-valuemax="${shownGoal}" aria-valuenow="${shownProgress}"><span style="width:${progressPercent}%"></span></div><small>${progressLabel}</small></div><div class="task-reward"><b>${task.auto ? 'AUTO' : `+${task.reward}`}</b><small>${task.auto ? 'visit' : 'dumplings'}</small><button class="task-claim" type="button" data-claim-task="${task.id}" ${task.claimed || !complete || task.auto ? 'disabled' : ''}>${label}</button></div></article>`;
+      return `<article class="task-card ${task.claimed || complete ? 'task-complete' : ''}"><div class="task-icon" aria-hidden="true">${taskIllustration(task)}</div><div class="task-copy"><span class="task-tag">${task.levelTask ? 'LEVEL MILESTONE' : task.tag || 'DAILY'}</span><h2>${task.title}</h2><p>${task.description}</p><div class="task-progress" role="progressbar" aria-label="${task.title}" aria-valuemin="0" aria-valuemax="${shownGoal}" aria-valuenow="${shownProgress}"><span style="width:${progressPercent}%"></span></div><small>${progressLabel}</small></div><div class="task-reward"><b>${task.auto ? 'AUTO' : `+${task.reward}`}</b><small>${task.auto ? 'visit' : 'dumplings'}</small><button class="task-claim" type="button" data-claim-task="${task.id}" ${task.claimed || !complete || task.auto ? 'disabled' : ''}>${label}</button></div></article>`;
     }).join('');
   }
   function drawArcadeBomb(ctx) {
@@ -933,6 +1023,7 @@
     return bestIndex;
   }
   function drawArcade(now) {
+    if (arcade.suspended !== null) return;
     const canvas = $('arcadeCanvas');
     const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -957,7 +1048,7 @@
     }
     const frozen = arcade.frozenUntil > now;
     const activeFreezeMs = frozen ? now - arcade.freezeStartedAt : 0;
-    const remaining = Math.max(0, 30_000 - (now - arcade.startedAt - arcade.pausedMs - activeFreezeMs));
+    const remaining = arcade.running ? Math.max(0, 30_000 - (now - arcade.startedAt - arcade.pausedMs - activeFreezeMs)) : 30_000;
     $('arcadeTimer').textContent = `00:${String(Math.ceil(remaining / 1000)).padStart(2, '0')}`;
     $('arcadeScore').textContent = `${arcade.score} dumpling${arcade.score === 1 ? '' : 's'}`;
     if ($('arcadeFreezeOverlay').hidden === frozen) {
@@ -1001,7 +1092,7 @@
       ctx.fillText(effect.label, effect.x, effect.y - progress * 28); ctx.restore();
     }
     if (arcade.running) {
-      const dt = frozen ? 0 : Math.min(.04, (now - (arcade.lastTime || now)) / 1000);
+      const dt = frozen ? 0 : Math.min(.04, (now - (arcade.lastTime || now)) / 1000) * rules.arcadePace(remaining);
       if (!frozen && now - arcade.lastSpawn > 460) { arcade.lastSpawn = now; const roll = Math.random(); arcade.objects.push({ x: Math.random() * (w - 30) + 15, y: -18, type: roll < .86 ? 'dumpling' : roll < .95 ? 'bomb' : 'ice', speed: 90 + Math.random() * 85, spin: Math.random() * 6, drift: (Math.random() - .5) * 28 }); }
       arcade.lastTime = now;
       if (!frozen) arcade.objects = arcade.objects.filter(item => {
@@ -1036,6 +1127,8 @@
     $('arcadeOverlay').hidden = true;
     $('arcadeFooter').hidden = true;
     $('arcadeResult').hidden = false;
+    $('roundStats').textContent = arcade.caught || arcade.bombs || arcade.freezes
+      ? `Caught ${arcade.caught} · Combo ×${arcade.bestCombo} · Ice ${arcade.freezes} · ${arcade.bombs ? `Bombs ${arcade.bombs}` : 'Perfect!'}` : '';
     $('arcadeResultTitle').textContent = arcade.score ? 'Nice catching, chef!' : 'Time for another round?';
     $('arcadeFinalReward').innerHTML = `+${arcade.score} ${dumplingIconMarkup('arcade-final-dumpling')}`;
     $('arcadeResultText').textContent = `You caught ${arcade.score} dumpling${arcade.score === 1 ? '' : 's'}.`;
@@ -1051,7 +1144,8 @@
         addDumplings(arcade.score); saveState(); render();
       }
       $('arcadeResultText').textContent = `${arcade.score} dumpling${arcade.score === 1 ? '' : 's'} added to your kitchen.`;
-      $('arcadeResultStatus').textContent = 'Reward saved · Free test game';
+      recordRound(arcade.score);
+      $('arcadeResultStatus').textContent = 'Reward saved · Free to play';
       arcade.sessionId = null;
     } catch (error) {
       $('arcadeResultTitle').textContent = 'Reward could not be saved';
@@ -1076,6 +1170,8 @@
       clearArcadeReward();
       $('arcadeResultTitle').textContent = score ? 'Nice catching, chef!' : 'Time for another round?';
       $('arcadeResultText').textContent = `${score} dumpling${score === 1 ? '' : 's'} added to your kitchen.`;
+      recordRound(score);
+      loadClubGoals();
       $('arcadeResultStatus').textContent = 'Reward saved';
       $('arcadeRetrySaveButton').hidden = true;
       $('arcadeAgainButton').disabled = false;
@@ -1091,9 +1187,35 @@
       $('arcadeRetrySaveButton').disabled = false;
     }
   }
+  function recordRound(score) {
+    if (score <= bestScore) return;
+    bestScore = score;
+    $('arcadeResultTitle').textContent = 'New personal best!';
+    $('personalBest').textContent = String(bestScore);
+    try { localStorage.setItem(`${STORAGE_KEY}:best`, String(bestScore)); } catch {}
+  }
+  function playFeedback(type) {
+    try {
+      if ($('haptics').checked && telegramWebApp?.isVersionAtLeast?.('6.1')) telegramWebApp.HapticFeedback?.impactOccurred(type === 'bomb' ? 'heavy' : 'light');
+      if (!$('sounds').checked || !audioContext) return;
+      const tone = audioContext.createOscillator();
+      const volume = audioContext.createGain();
+      const start = audioContext.currentTime;
+      tone.frequency.value = type === 'bomb' ? 140 : type === 'ice' ? 970 : 520 + Math.min(10, arcade.combo) * 26;
+      volume.gain.setValueAtTime(0.045, start);
+      volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.12);
+      tone.connect(volume).connect(audioContext.destination);
+      tone.start(); tone.stop(start + 0.13);
+    } catch {}
+  }
   async function startArcade() {
-    if (arcade.running) return;
+    if (arcade.running || arcadeStarting) return;
     if (serverEconomyEnabled && arcade.sessionId != null) return;
+    if ($('sounds').checked) {
+      try { audioContext ||= new AudioContext(); audioContext.resume().catch(() => {}); } catch {}
+    }
+    arcadeStarting = true;
+    $('arcadeBackButton').disabled = true;
     $('arcadeAgainButton').disabled = true;
     $('arcadeStartButton').disabled = true; $('arcadeStatus').textContent = 'Starting a free game…';
     let sessionId = null;
@@ -1106,19 +1228,23 @@
         $('arcadeAgainButton').disabled = false;
         $('arcadeStartButton').disabled = false; $('arcadeStatus').textContent = error.message;
         $('arcadeResultStatus').textContent = error.message;
+        arcadeStarting = false;
+        $('arcadeBackButton').disabled = false;
         return;
       }
     }
-    arcade = { running: true, frame: 0, startedAt: performance.now(), lastSpawn: 0, score: 0, frozenUntil: 0, freezeStartedAt: 0, pausedMs: 0, objects: [], effects: [], lastTime: 0, sessionId };
+    arcadeStarting = false;
+    $('arcadeBackButton').disabled = false;
+    arcade = { ...freshRound(), running: true, startedAt: performance.now(), sessionId };
+    if (document.hidden) arcade.suspended = Date.now();
     $('arcadeResult').hidden = true; $('arcadePlayfield').hidden = false;
     $('screen-arcade').querySelector('.arcade-hud').hidden = false; $('arcadeFooter').hidden = false;
-    $('arcadeStartButton').textContent = 'Playing…';
     $('arcadeOverlay').hidden = true; $('arcadeStartButton').disabled = true; $('arcadeStartButton').textContent = 'Playing…';
     $('arcadeStatus').textContent = 'Tap dumplings · bombs halve your score · ice stops time';
     arcade.frame = requestAnimationFrame(drawArcade);
   }
   function tapArcadeItem(event) {
-    if (!arcade.running) return;
+    if (!arcade.running || arcade.suspended !== null) return;
     const rect = $('arcadeCanvas').getBoundingClientRect();
     const x = event.clientX - rect.left, y = event.clientY - rect.top;
     const hitIndex = arcadeHitIndex(arcade.objects, x, y, event.pointerType === 'touch');
@@ -1126,8 +1252,13 @@
     const [item] = arcade.objects.splice(hitIndex, 1);
     let feedbackLabel = '';
     let feedbackColor = '#fff0bd';
-    if (item.type === 'dumpling') { arcade.score++; feedbackLabel = '+1'; }
+    if (item.type === 'dumpling') {
+      arcade.score++; arcade.caught++; arcade.combo++;
+      arcade.bestCombo = Math.max(arcade.bestCombo, arcade.combo);
+      feedbackLabel = arcade.combo % 5 === 0 ? `×${arcade.combo} combo` : '+1';
+    }
     else if (item.type === 'bomb') {
+      arcade.combo = 0; arcade.bombs++;
       arcade.score = Math.floor(arcade.score / 2);
       feedbackLabel = 'HALF LOST'; feedbackColor = '#ff9d91';
       $('arcadeStatus').textContent = 'Bomb! Half of your collected dumplings were lost.';
@@ -1136,11 +1267,13 @@
       requestAnimationFrame(() => screen.classList.add('screen-shake'));
       setTimeout(() => screen.classList.remove('screen-shake'), 480);
     } else if (arcade.frozenUntil <= performance.now()) {
+      arcade.freezes++;
       arcade.freezeStartedAt = performance.now();
       arcade.frozenUntil = arcade.freezeStartedAt + 2500;
       feedbackLabel = 'TIME FROZEN'; feedbackColor = '#9deaff';
       $('arcadeStatus').textContent = 'Time frozen! Tap the stopped dumplings.';
     }
+    if (feedbackLabel) playFeedback(item.type);
     arcade.effects.push({ x: item.x, y: item.y, label: feedbackLabel, color: feedbackColor, startedAt: performance.now() });
     $('arcadeScore').textContent = `${arcade.score} dumpling${arcade.score === 1 ? '' : 's'}`;
     const scoreElement = $('arcadeScore'); scoreElement.classList.remove('score-pop');
@@ -1176,6 +1309,13 @@
     if (!arcade.running) drawArcade(performance.now());
   }
   function resetArcadeToReady() {
+    cancelAnimationFrame(arcade.frame);
+    arcade = freshRound();
+    $('arcadeFrost').classList.remove('is-frozen');
+    $('arcadeFreezeOverlay').hidden = true;
+    $('screen-arcade').classList.remove('screen-shake');
+    $('arcadeTimer').textContent = '00:30';
+    $('arcadeScore').textContent = '0 dumplings';
     $('arcadeResult').hidden = true;
     $('arcadePlayfield').hidden = false;
     $('screen-arcade').querySelector('.arcade-hud').hidden = false;
@@ -1183,20 +1323,26 @@
     $('arcadeOverlay').hidden = false;
     $('arcadeStartButton').disabled = false;
     $('arcadeStartButton').textContent = 'Start game';
-    $('arcadeStatus').textContent = 'Free test game · no tickets spent';
+    $('arcadeStatus').textContent = `Free to play · Best on device: ${bestScore}`;
     $('arcadeRetrySaveButton').hidden = true;
     $('arcadeAgainButton').disabled = false;
   }
   function returnToTasks() {
+    if (arcadeStarting) return;
+    if (arcade.running) {
+      if (!window.confirm('Leave this round? Your points for this round will be lost.')) return;
+      resetArcadeToReady();
+    }
     if (arcadeFullscreen === 'telegram' && telegramWebApp.isFullscreen) telegramWebApp.exitFullscreen();
     arcadeFullscreen = null;
     if (document.fullscreenElement === $('screen-arcade')) document.exitFullscreen().catch(() => {});
     document.querySelectorAll('.screen').forEach(screen => screen.classList.toggle('active', screen.dataset.screen === 'tasks'));
     document.body.classList.remove('arcade-open');
-    window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    loadClubGoals();
   }
   function taskIllustration(task) {
-    const art = task.levelTask || task.id.startsWith('level-')
+    const art = task.levelTask || task.tag || task.id.startsWith('level-')
       ? '<path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L2.9 9.4l6.3-.9L12 2.8Z"/>'
       : ({
         cook: '<ellipse cx="6.5" cy="16.2" rx="4.9" ry="1.9"/><ellipse cx="17.5" cy="16.2" rx="4.9" ry="1.9"/><path d="M4.8 15.8c.2-1.1-.3-1.7-.7-2.6-.5-1.1-.4-2.1.2-3.1m2 5.7c.1-1.2-.3-2-.4-3.1-.1-1.3.5-2.3.7-3.4m2 6.5c-.2-1.1.2-1.9.1-2.9-.1-1.3-.6-2.1-.2-3.4m6.5 6.5c-.2-1.1.2-1.9.1-2.9-.1-1.3-.6-2.1-.2-3.4m2 6.3c-.1-1.2-.3-2-.4-3.1-.1-1.3.5-2.3.7-3.4m2 6.5c.2-1.1-.3-1.7-.7-2.6-.5-1.1-.4-2.1.2-3.1"/>',
@@ -1339,6 +1485,7 @@
     $('progress').style.width = ready ? '100%' : displayBatch ? `${Math.min(100, Math.max(0, (Date.now() - displayBatch.startedAt) / displayBatch.durationMs * 100))}%` : '0%';
     $('chefMessage').textContent = readyCount > 1 ? 'Nice work, chef!' : ready ? 'Fresh dumplings!' : batches.length >= capacity() ? 'Smells good!' : batches.length ? 'Keep it simmering!' : 'Let’s make dumplings!';
     $('cookHint').textContent = ready ? 'Collect to free up the pot.' : batches.length >= capacity() ? 'Cooking continues while you’re away.' : batches.length ? 'The other pot is free.' : `${formatCookDurationLabel(cookDurationMs())} per batch · Cooks while you’re away`;
+    if (displayBatch && !ready) $('cookHint').textContent = batches.map(batch => `Pot ${batch.pot} ready at ${new Date(batch.endsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`).join(' · ');
   }
   function renderLevelProgress() {
     const level = rules.playerLevel(state.score);
@@ -1348,6 +1495,9 @@
     const label = next ? `${(next - state.score).toLocaleString('en-US')} points to level ${level + 1}` : 'Maximum level reached';
     $('kitchenLevel').textContent = `PLAYER LEVEL ${level}`;
     $('profileKitchenLevel').textContent = level;
+    $('chefRank').textContent = level >= 20 ? 'Grandmaster' : level >= 15 ? 'Dumpling Legend' : level >= 12 ? 'Kitchen Expert' : level >= 10 ? 'Master Chef' : level >= 7 ? 'Skilled Cook' : level >= 5 ? 'Dumpling Maker' : level >= 3 ? 'Kitchen Rookie' : 'Little Chef';
+    $('personalBest').textContent = String(bestScore);
+    $('awardCount').textContent = `${state.achievements.length} / ${achievementDefinitions.length}`;
     $('scoreFill').style.width = `${fraction * 100}%`;
     $('scoreGoal').textContent = label;
     $('profileGoal').textContent = label;
@@ -1574,11 +1724,46 @@
     state.balance -= item.cost; state.upgrades.push(id); state.equipped.push(id);
     markTaskProgress('upgrade'); const unlocked = ensureAchievements(); saveState(); render(); confirmPurchase(item.id, `${item.name} added to your kitchen.`); scheduleAchievementNotice(unlocked);
   });
+  $('claimDaily').addEventListener('click', async () => {
+    const day = state.dailyDate;
+    const tasks = dailyTaskSet().filter(task => rules.taskClaimAllowed(task) && !task.auto);
+    $('claimDaily').disabled = true;
+    let total = 0;
+    let tickets = 0;
+    try {
+      for (const task of tasks) {
+        if (day !== state.dailyDate || day !== nowDay()) break;
+        if (serverEconomyEnabled) {
+          const result = await runEconomyCommand('claim_task', { taskId: task.id });
+          if (result?.operation?.status !== 'applied') return;
+          total += result.operation.result.dumplings;
+          tickets += result.operation.result.tickets || 0;
+        } else {
+          claimLocalTask(task.id);
+          total += task.reward;
+          if (taskBonusDay === day) tickets = 1;
+        }
+      }
+      if (total) toast(`Collected ${total} dumplings${tickets ? ' and 1 ticket' : ''}.`);
+    } finally { $('claimDaily').disabled = false; }
+  });
   $('screen-tasks').addEventListener('click', event => {
     const button = event.target.closest('[data-claim-task]');
     if (!button) return;
     const id = button.dataset.claimTask;
-    const task = state.dailyTasks[id];
+    const goal = clubGoals.find(task => task.id === id);
+    if (goal && serverEconomyEnabled) {
+      button.disabled = true;
+      runEconomyCommand('claim_club', { goal: id, period: goal.period }).then(result => {
+        if (result?.operation?.status === 'applied') {
+          toast(`Bonus collected: +${result.operation.result.dumplings} dumplings.`);
+          clubGoals = clubGoals.filter(item => item.id !== id);
+          renderDailyTasks();
+        }
+        button.disabled = false;
+      });
+      return;
+    }
     if (id.startsWith('level-')) {
       const level = Number(id.slice('level-'.length));
       if (serverEconomyEnabled) {
@@ -1588,7 +1773,7 @@
         return;
       }
       const threshold = rules.LEVEL_THRESHOLDS[level - 1];
-      if (!Number.isSafeInteger(level) || level < 2 || level > 10 || state.levelClaims.includes(level) || state.score < threshold) return;
+      if (!Number.isSafeInteger(level) || level < 2 || level > rules.LEVEL_THRESHOLDS.length || state.levelClaims.includes(level) || state.score < threshold) return;
       state.levelClaims.push(level);
       const reward = rules.levelReward(level);
       addDumplings(reward, false);
@@ -1603,6 +1788,11 @@
       });
       return;
     }
+    claimLocalTask(id);
+  });
+  function claimLocalTask(id) {
+    const task = state.dailyTasks[id];
+    const dailyDefinition = dailyTaskSet().find(item => item.id === id);
     if (state.dailyDate !== nowDay() || !task || !dailyDefinition || !rules.taskClaimAllowed({ ...dailyDefinition, claimed: task.claimed })) return;
     task.claimed = true; addDumplings(dailyDefinition.reward);
     const bonus = taskBonusDay !== state.dailyDate && dailyTaskSet().every(item => item.claimed);
@@ -1613,7 +1803,7 @@
     }
     if (id === 'cook') { state.taskClaimedOn = nowDay(); state.taskBalanceRewardVersion = 1; }
     const unlocked = ensureAchievements(); saveState(); render(); toast(`Daily task complete: +${dailyDefinition.reward} dumplings.${bonus ? " +1 ticket for all daily tasks!" : ""}`); scheduleAchievementNotice(unlocked);
-  });
+  }
   $('achievementList').addEventListener('click', event => {
     const button = event.target.closest('[data-claim-achievement]');
     if (button) claimAchievement(button.dataset.claimAchievement);
@@ -1636,7 +1826,10 @@
       $(option.getAttribute('aria-controls')).hidden = option !== button;
     }
     if (!button.closest('.screen').classList.contains('active')) return;
-    if (button.getAttribute('aria-controls') === 'friends' && serverEconomyEnabled) loadReferralInfo();
+    if (button.getAttribute('aria-controls') === 'friends' && serverEconomyEnabled) {
+      loadReferralInfo();
+      loadClubGoals();
+    }
   }
   document.querySelectorAll('.section-switch button').forEach(button => {
     button.addEventListener('click', () => selectSection(button));
@@ -1650,12 +1843,19 @@
       else item.removeAttribute('aria-current');
     });
     document.querySelectorAll('.screen').forEach(screen => screen.classList.toggle('active', screen.dataset.screen === tab));
-    if (tab === 'tasks') selectSection(document.querySelector('[aria-controls="daily"]'));
-    window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (tab === 'tasks') { selectSection(document.querySelector('[aria-controls="daily"]')); loadClubGoals(); }
+    if (tab === 'leaders') showRanking(true);
+    if (tab === 'kitchen') updateBatchFields();
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
   document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => openScreen(button.dataset.tab)));
-  $('levelLink').addEventListener('click', () => openScreen('tasks'));
+  $('levelLink').addEventListener('click', () => {
+    openScreen('tasks');
+    selectSection(document.querySelector('[aria-controls="general"]'));
+  });
   $('viewProgress').addEventListener('click', () => openScreen('profile'));
+  $('weekRank').addEventListener('click', () => showRanking(true));
+  $('allRank').addEventListener('click', () => showRanking(false));
   document.querySelector('.brand').addEventListener('click', event => {
     event.preventDefault();
     openScreen('kitchen');
@@ -1666,14 +1866,86 @@
     document.body.dataset.theme = 'dark';
     document.documentElement.style.colorScheme = 'dark';
   } catch (error) { console.warn('[Pelmeni Clicker] Telegram theme setup skipped.', error); }
+  async function updateAlerts(enabled) {
+    if (!serverEconomyEnabled || $('alerts').disabled) return;
+    $('alerts').disabled = true;
+    try {
+      if (enabled === true) {
+        if (!telegramWebApp?.isVersionAtLeast?.('6.9') || !telegramWebApp.requestWriteAccess) throw new Error('Unsupported client');
+        const allowed = await new Promise(resolve => telegramWebApp.requestWriteAccess(resolve));
+        if (!allowed) { $('alerts').checked = false; return; }
+      }
+      const result = await postToCloud({ action: 'cooking_alerts', enabled, initData: telegramInitData });
+      $('alertOption').hidden = !result.available;
+      $('alerts').checked = result.enabled === true;
+    } catch {
+      if (enabled !== undefined) $('alerts').checked = !enabled;
+      toast('Could not confirm reminder settings. Reopen Settings to check.');
+    } finally { $('alerts').disabled = false; }
+  }
+  $('settings').addEventListener('toggle', () => { if ($('settings').open) updateAlerts(); });
+  $('alerts').addEventListener('change', () => updateAlerts($('alerts').checked));
+  for (const setting of ['sounds', 'haptics']) {
+    const key = `${STORAGE_KEY}:${setting}`;
+    try { $(setting).checked = localStorage.getItem(key) === '1'; } catch {}
+    $(setting).addEventListener('change', () => {
+      try { localStorage.setItem(key, $(setting).checked ? '1' : '0'); } catch {}
+    });
+  }
+  let refreshing = false;
+  let nextRefresh = 0;
+  async function refreshVisit() {
+    if (!stateReady || !serverEconomyEnabled || refreshing || document.hidden || Date.now() < nextRefresh) return;
+    refreshing = true;
+    try {
+      const result = await postToCloud({ action: 'load', initData: telegramInitData, clientProtocolVersion: 1, hasLocalSave: true });
+      if (result.server_mode !== true) throw new Error('Server profile unavailable');
+      applyServerState(result);
+      loadClubGoals();
+      nextRefresh = Date.now() + (state.dailyDate === nowDay() ? 3000 : 60000);
+      if (pendingEconomyRequest && !economyCommandInFlight) await runEconomyCommand(...JSON.parse(pendingEconomyRequest.signature));
+    } catch (error) {
+      nextRefresh = Date.now() + 60000;
+      setSyncStatus(error.status === 401 ? SESSION_EXPIRED : 'Not synced', 'error');
+    } finally { refreshing = false; }
+  }
+  function suspendGame() {
+    if (!arcade.running || arcade.suspended !== null) return;
+    arcade.suspended = Date.now();
+    arcade.stoppedAt = performance.now();
+    cancelAnimationFrame(arcade.frame);
+  }
+  function resumeGame() {
+    if (document.hidden) return;
+    if (arcade.running && arcade.suspended !== null) {
+      const now = performance.now();
+      const delay = now - (arcade.stoppedAt ?? arcade.startedAt);
+      if (Date.now() - arcade.suspended > 60000) {
+        resetArcadeToReady();
+        $('arcadeStatus').textContent = 'Pause expired · Start a new round';
+      } else {
+        arcade.suspended = null;
+        arcade.startedAt += delay;
+        arcade.lastTime = now;
+        arcade.lastSpawn += delay;
+        if (arcade.frozenUntil) { arcade.frozenUntil += delay; arcade.freezeStartedAt += delay; }
+        cancelAnimationFrame(arcade.frame);
+        arcade.frame = requestAnimationFrame(drawArcade);
+      }
+    }
+    refreshVisit();
+  }
+  document.addEventListener('visibilitychange', () => document.hidden ? suspendGame() : resumeGame());
+  telegramWebApp?.onEvent?.('deactivated', suspendGame);
+  telegramWebApp?.onEvent?.('activated', resumeGame);
   initializeState();
   setInterval(() => {
-    if (!stateReady) return;
-    if (serverEconomyEnabled) { updateBatchFields(); updateStreakCountdown(); return; }
+    if (!stateReady || document.hidden) return;
+    if (serverEconomyEnabled && nowDay() > state.dailyDate) refreshVisit();
     const today = nowDay();
-    if (rules.validUtcDay(today) && (!rules.validUtcDay(state.dailyDate) || today > state.dailyDate)) {
+    if (!serverEconomyEnabled && rules.validUtcDay(today) && (!rules.validUtcDay(state.dailyDate) || today > state.dailyDate)) {
       applyDailyState(); ensureAchievements(); saveState(); render();
-    } else updateBatchFields();
-    updateStreakCountdown();
+    } else if ($('screen-kitchen').classList.contains('active') && state.activeBatches.length) updateBatchFields();
+    if ($('screen-tasks').classList.contains('active') && !$('daily').hidden) updateStreakCountdown();
   }, 1000);
 })();

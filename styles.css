@@ -2214,3 +2214,54 @@ body.arcade-open { overflow: hidden; }
   #upgradeList .level-pill { padding: 4px; }
   #upgradeList .upgrade-effect-pair b { font-size: 12px; }
 }
+.club-panel {
+  margin: 12px 0;
+  padding: 0 14px;
+  border: 1px solid #38615a;
+  border-radius: 18px;
+  color: #fff3da;
+  background: linear-gradient(115deg, #193d3c, #102e32);
+}
+.club-panel summary { cursor: pointer; padding: 16px 0; font-weight: 850; }
+.club-panel summary span { float: right; color: #a6ebd2; font-size: 13px; }
+.club-panel label, #rankRows li {
+  display: flex; justify-content: space-between; align-items: center;
+  min-height: 48px; border-top: 1px solid #335451;
+}
+.club-panel input { width: 22px; height: 22px; accent-color: #81d8bc; }
+.club-panel p, #roundStats { font-size: 13px; color: #cbe5dc; line-height: 1.45; }
+#dailyStreak .streak-panel { margin: 0 -10px 4px; }
+#weeklyGoals .task-list { margin: 12px -10px; }
+#ranking { padding-block: 14px; }
+.rank-options { display: flex; gap: 6px; }
+.rank-options button { flex: 1; border: none; padding: 12px; border-radius: 13px; background: #092629; color: #cbe5dc; font-weight: 800; min-height: 44px; }
+.rank-options [aria-pressed=true] { background: #ffd56c; color: #39250c; }
+#rankRows { padding: 0; font-variant-numeric: tabular-nums; }
+#rankRows li { padding-inline: 12px; white-space: pre; }
+#rankRows li:nth-child(-n+3) { color: #ffda80; }
+#rankRows .mine { border-radius: 10px; background: #23564e; color: #aff5de; font-weight: 800; }
+#gameCard.ready #progress { box-shadow: 0 0 12px #81d8bc; }
+#gameCard.ready #cookHint { color: #aff5de; }
+button, button *, summary { touch-action: pan-y; }
+#referralCard .referral-heading { justify-content: space-between; }
+#referralCard h2 { font: bold clamp(21px, 6vw, 28px)/1.05 Georgia, serif; letter-spacing: -.04em; color: #fff1cf; }
+#referralCard .referral-heading svg { flex: none; width: 31%; height: auto; }
+#referralCard :is(p, small, .referral-feedback) { color: #bcdad1; }
+#referralCard :is(.referral-feedback, .referral-stats > div, .referral-invites li, #inviteGoal) { background: #09292c; border-color: #34605a; }
+#referralCard .referral-feedback { margin-top: 10px; font-size: 12px; }
+.invite-payout { display: grid; grid-template-columns: 1fr 1fr; border-radius: 14px; background: #ffcf7615; padding-block: 10px; }
+.invite-payout span { text-align: center; font-size: 12px; color: #ffe9c5; }
+.invite-payout span + span { border-left: 1px dashed #ffcf7660; }
+.invite-payout b { display: block; font: bold 26px Georgia, serif; color: #ffcc79; }
+#referralCard .referral-link-row { grid-template-columns: 1fr auto; gap: 8px; }
+#referralLink { grid-column: 1/-1; font-size: 16px; user-select: text; -webkit-user-select: text; }
+#referralCard .referral-action { border-radius: 12px; min-height: 46px; font-size: 13px; background: #20534c; color: #d9fff1; border-color: #467568; }
+#referralCard :is(#shareReferralLink, #inviteClaim) { background: linear-gradient(#ffde91, #ffbd58); color: #39250c; border-color: #ffde91; }
+#inviteGoal { margin-top: 12px; padding: 12px; border-radius: 14px; }
+#inviteGoal > div { display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; font-size: 12px; color: #c9eee2; }
+#invitePrize { color: #ffcf76; }
+#inviteMeter { width: 100%; height: 9px; margin-top: 10px; accent-color: #80e6c6; }
+#inviteClaim { width: 100%; margin-top: 10px; }
+#referralCard .referral-stats > div { flex-wrap: wrap; }
+#referralCard .referral-invites li { font-size: 12px; gap: 6px; }
+#referralCard .referral-invites .completed span { color: #8aebc7; }

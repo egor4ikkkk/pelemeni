@@ -104,6 +104,12 @@
     const distance = previousTap ? Math.hypot(currentTap.x - previousTap.x, currentTap.y - previousTap.y) : Infinity;
     const sameArcadePlayfield = previousTap?.arcadePlayfield &&
       previousTap.arcadePlayfield === currentTap.arcadePlayfield;
+    const previousButton = previousTap?.target.closest?.('button');
+    const currentButton = currentTap.target.closest?.('button');
+    if (supportsPointerEvents && !sameArcadePlayfield && currentButton && previousButton && previousButton !== currentButton) {
+      previousTap = currentTap;
+      return;
+    }
     const closeEnough = sameArcadePlayfield || distance <= MAX_DOUBLE_TAP_DISTANCE_PX;
     if (previousTap && elapsed <= DOUBLE_TAP_WINDOW_MS && closeEnough && event.cancelable) {
       previousTap = null;

@@ -125,7 +125,19 @@ test('decoration prices match in the rules, displayed cards, and purchase handle
   assert.match(sql, /v_cost := CASE v_id WHEN 'herb-pot' THEN 100 WHEN 'blue-tile' THEN 50 WHEN 'wooden-spoon' THEN 200 WHEN 'second-pot' THEN 1500 ELSE NULL END/);
 });
 
-test('ten player levels use the requested cumulative score thresholds', () => {
+test('arcade pace increases smoothly within a fixed range', () => {
+  assert.deepEqual([31000, 30000, 15000, 0, -1].map(rules.arcadePace), [1, 1, 1.1, 1.2, 1.2]);
+});
+
+test('club goals accept only known tasks, valid periods and safe numbers', () => {
+  const goal = { goal_id: 'invite-3', period: '1970-01-01', progress: 4, target: 3, reward: 75 };
+  assert.equal(rules.validClubGoal(goal), true);
+  for (const invalid of [{ goal_id: 'constructor' }, { period: '2026-02-30' }, { target: 0 }, { progress: -1 }, { reward: '75' }]) {
+    assert.equal(rules.validClubGoal({ ...goal, ...invalid }), false);
+  }
+});
+
+test('twenty player levels use the requested cumulative score thresholds', () => {
   assert.equal(rules.playerLevel(0), 1);
   assert.equal(rules.playerLevel(499), 1);
   assert.equal(rules.playerLevel(500), 2);
@@ -137,6 +149,11 @@ test('ten player levels use the requested cumulative score thresholds', () => {
   assert.equal(rules.playerLevel(10000), 10);
   assert.equal(rules.levelReward(2), 10);
   assert.equal(rules.levelReward(10), 50);
+  assert.equal(rules.playerLevel(13000), 11);
+  assert.equal(rules.playerLevel(69999), 19);
+  assert.equal(rules.playerLevel(70000), 20);
+  assert.equal(rules.playerLevel(100000), 20);
+  assert.equal(rules.levelReward(20), 100);
 });
 
 test('daily task and streak login rewards use the specified amounts', () => {
@@ -230,7 +247,7 @@ test('the game stays dark-only and uses the standard cooking duration', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.match(app, /document\.body\.dataset\.theme = 'dark'/);
   assert.doesNotMatch(html, /id="themeToggle"/);
-  assert.match(app, /const TEST_COOK_DURATION_MS = null/);
+  assert.doesNotMatch(app, /TEST_COOK_DURATION_MS/);
 });
 
 test('loading hides all game placeholders until the initialized state has rendered', () => {
@@ -343,7 +360,7 @@ test('saved batch times remain unchanged with standard cooking restored and two 
   const restored = normalizeState({ upgrades: ['second-pot'], equipped: ['second-pot'], activeBatches: [first, second] }).activeBatches;
   assert.deepEqual(restored, [first, second]);
   const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
-  assert.match(app, /const TEST_COOK_DURATION_MS = null/);
+  assert.doesNotMatch(app, /TEST_COOK_DURATION_MS/);
   assert.match(app, /const durationMs = cookDurationMs\(\);[\s\S]*?state\.activeBatches\.push\(\{ id, pot, startedAt, endsAt: startedAt \+ durationMs, durationMs \}\)/);
 });
 
@@ -506,7 +523,7 @@ test('new batches use the standard formula while restored batches preserve their
   const fs = require('node:fs');
   const path = require('node:path');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-  assert.match(app, /const TEST_COOK_DURATION_MS = null/);
+  assert.doesNotMatch(app, /TEST_COOK_DURATION_MS/);
   assert.ok(app.includes('rules.cookDuration(state.upgradeLevels, state.equipped)'));
   assert.ok(app.includes('rules.cookDuration(nextLevels, state.equipped)'));
   assert.match(app, /function startBatch\(pot = 1\)[\s\S]*?const durationMs = cookDurationMs\(\);[\s\S]*?endsAt: startedAt \+ durationMs/);
